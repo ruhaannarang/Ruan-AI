@@ -49,6 +49,8 @@ export default function MessageComposer({
   onStopGeneration,
   isGenerating,
   voiceState,
+  webSearchEnabled = false,
+  onToggleWebSearch,
   onToast,
   placeholder = 'Message Ruan…'
 }) {
@@ -269,7 +271,11 @@ export default function MessageComposer({
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder={placeholder}
+        placeholder={
+          webSearchEnabled && placeholder === 'Message Ruan…'
+            ? 'Ask anything — Ruan will search the web & combine with AI…'
+            : placeholder
+        }
       />
 
       <div className="listen" aria-live="polite">
@@ -336,6 +342,22 @@ export default function MessageComposer({
             <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
           </svg>
           <span className="lbl">Review before send</span>
+        </button>
+
+        <button
+          className="tg tg-web"
+          type="button"
+          id="webSearch"
+          aria-pressed={Boolean(webSearchEnabled)}
+          title={webSearchEnabled ? 'Web search enabled: combine live web sources with AI reasoning' : 'Search the live web and combine with AI response'}
+          onClick={() => onToggleWebSearch?.()}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M2.5 12h19" />
+            <path d="M12 2.5a14.5 14.5 0 0 1 0 19a14.5 14.5 0 0 1 0-19z" />
+          </svg>
+          <span className="lbl">Search web</span>
         </button>
 
         <span className="grow" />

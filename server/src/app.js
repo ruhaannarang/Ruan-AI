@@ -7,7 +7,10 @@ import chatRoutes from './routes/chatRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import voiceRoutes from './routes/voiceRoutes.js';
 import imageRoutes from './routes/imageRoutes.js';
+import actionRoutes from './routes/actionRoutes.js';
+import integrationRoutes from './routes/integrationRoutes.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { mcpClientManager } from './mcp/mcpClientManager.js';
 
 const app = express();
 
@@ -40,6 +43,8 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/voice', voiceRoutes);
 app.use('/api/image', imageRoutes);
+app.use('/api/actions', actionRoutes);
+app.use('/api/integrations', integrationRoutes);
 
 // Fallback 404 handler
 app.use((req, res) => {
@@ -60,6 +65,16 @@ const server = app.listen(config.port, config.host, () => {
   console.log(`[Ruan-Server] Running on http://${config.host}:${config.port}`);
   console.log(`[Ruan-Server] Environment: ${config.nodeEnv}`);
   console.log(`[Ruan-Server] Health check: http://${config.host}:${config.port}/api/health`);
+});
+
+process.on('SIGINT', async () => {
+  await mcpClientManager.close();
+  process.exit(0);
+});
+
+process.on('SIGTERM', async () => {
+  await mcpClientManager.close();
+  process.exit(0);
 });
 
 export { server };

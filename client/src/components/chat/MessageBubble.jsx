@@ -1,8 +1,16 @@
 import React, { useState } from 'react';
-import MarkdownRenderer from './MarkdownRenderer';
+import MarkdownRenderer, { sanitizeLinkUrl } from './MarkdownRenderer';
+import TaskExecutionSteps from './TaskExecutionSteps';
+import ActionApprovalCard from './ActionApprovalCard';
 import './MessageBubble.css';
 
-export default function MessageBubble({ message, voiceState, onToast }) {
+export default function MessageBubble({
+  message,
+  conversationId,
+  voiceState,
+  onActionDecision,
+  onToast
+}) {
   const isUser = message.role === 'user';
   const [copied, setCopied] = useState(false);
 
@@ -83,6 +91,11 @@ export default function MessageBubble({ message, voiceState, onToast }) {
       </div>
 
       <div className="body">
+        {/* Live MCP Task Steps */}
+        {Array.isArray(message.toolSteps) && message.toolSteps.length > 0 && (
+          <TaskExecutionSteps steps={message.toolSteps} />
+        )}
+
         {/* Thinking Indicator */}
         {message.isThinking && !message.content && (
           <div className="think" role="status" aria-label="Thinking">
@@ -95,6 +108,59 @@ export default function MessageBubble({ message, voiceState, onToast }) {
         {/* Content with rich markdown */}
         {message.content && (
           <MarkdownRenderer content={message.content} />
+        )}
+
+        {/* Web Search Sources */}
+        {Array.isArray(message.sources) && message.sources.length > 0 && (() => {
+          const safeSources = message.sources
+            .map((src) => {
+              const safeUrl = sanitizeLinkUrl(src?.url || '');
+              if (!safeUrl) return null;
+              let domain = '';
+              try {
+                domain = new URL(safeUrl).hostname.replace(/^www\./, '');
+              } catch {
+                domain = '';
+              }
+              return {
+                url: safeUrl,
+                title: typeof src?.title === 'string' && src.title.trim() ? src.title.trim() : (domain || safeUrl),
+                domain
+              };
+            })
+            .filter(Boolean);
+          if (safeSources.length === 0) return null;
+          return (
+            <div className="msg-sources" aria-label="Web search sources">
+              <span className="msg-sources-label">Sources</span>
+              <div className="msg-sources-list">
+                {safeSources.map((src, idx) => (
+                  <a
+                    key={`${src.url}-${idx}`}
+                    href={src.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="msg-source-chip"
+                    title={`${src.title} (${src.url})`}
+                  >
+                    <span className="msg-source-domain">{src.domain || 'web'}</span>
+                    <span className="msg-source-title">{src.title}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Inline Permission Approval Card */}
+        {message.actionRequest && (
+          <ActionApprovalCard
+            actionRequest={message.actionRequest}
+            conversationId={conversationId}
+            messageId={message.id}
+            onActionDecision={onActionDecision}
+            onToast={onToast}
+          />
         )}
 
         {/* Streaming Blink Cursor */}

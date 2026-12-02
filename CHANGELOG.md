@@ -8,6 +8,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added (MCP Server, Windows Computer Interaction & Connected Integrations)
+* **Local-First MCP Server & Client Host (`mcp-server/` & `server/src/mcp/`):**
+  * Built standalone ESM MCP server using `@modelcontextprotocol/sdk` (`StdioServerTransport`) exposing 56 registered tools across local Windows computer controls, connected personal services, and live web search.
+  * Added `mcpClientManager.js` with stdio process management, schema/tier caching, and an ephemeral `127.0.0.1`-only token broker (`X-Ruan-Mcp-Secret`) so decrypted OAuth tokens and API keys are never exposed in LLM tool arguments.
+* **Windows Computer Interaction Tools (`mcp-server/src/tools/local/`):**
+  * Added `pathGuard.js` resolving Windows Known Folders (including OneDrive-redirected `Desktop`/`Documents`), enforcing symlink/junction `realpath` escape checks, and blacklisting protected paths (`C:\Windows`, `Program Files`, `AppData`, `.ssh`, `.env`, SQLite DBs).
+  * Added `fileTools.js` (`list_directory`, `search_files`, `get_file_info`, `create_directory`, `copy_file`, `move_file`, `rename_file`, and recoverable Recycle Bin `trash_file`).
+  * Added `appLauncherTool.js` indexing Start Menu `.lnk` shortcuts, UWP apps (`Get-StartApps`), and built-in utilities (`launch_app`, `open_url`) via `spawn` with `shell: false`.
+  * Added `systemControlTool.js` (`get_system_status`, standard-user WinRT `set_wifi` & `set_bluetooth` with `ms-settings:` fallback, `set_volume`, `set_brightness`, `control_media`, `set_theme`, `open_windows_settings`, `system_power`).
+* **Encrypted Integration Vault & Productivity/Developer MCP Adapters:**
+  * Added AES-256-GCM credential vault (`cryptoUtil.js`, `integrationService.js`, SQLite `user_integrations`) and `/api/integrations` endpoints including incremental Google OAuth2 for **Google Gmail**, **Google Calendar**, and **Google Tasks**.
+  * Added MCP tool adapters for **Google Gmail**, **Google Calendar**, **Google Tasks**, **Notion Notes**, **GitHub**, **LeetCode**, and SSRF-safe **Live Web Search** (`web_search`, `web_read_page` with zero-config DuckDuckGo + Bing RSS + Wikipedia fallback, optional `TAVILY_API_KEY` / `SERPER_API_KEY`, and immediate anti-bot bailout).
+  * Added **Search web** composer toggle, `webSearchService.js` combined web + LLM synthesis pipeline, `web_sources` SSE streaming, clickable sanitized `Sources` chips in `MessageBubble.jsx`, and strict local/personal intent gating so web lookups (like `"who is <Name>"`) do not hijack connected integration profiles.
+* **Tiered Permission Gate, Task Orchestrator & Client Approval UI:**
+  * Added `permissionGate.js` (SQLite `action_requests`, `action_audit_log`, `tool_permissions`), ReAct (Reason -> Act -> Observe) `taskOrchestrator.js` (with explicit reasoning trace, malformed-JSON self-repair, duplicate-call loop guard, connected-account awareness, and post-approval multi-step plan continuation), and `/api/actions/:actionId/decide` (with optional `stream: true` SSE mode for live step streaming).
+  * Added real-time MCP `notifications/progress` sub-step tracing (`emitToolStep`) across local Windows scripts and Google Calendar/Tasks, Notion, GitHub, and LeetCode API calls, rendered cleanly in `TaskExecutionSteps`.
+  * Added non-blocking STT/TTS graceful fallback: when the local Python voice service is offline or errors, text streaming completes normally while `ChatLayout` displays a dismissible banner explaining that STT/TTS is unavailable and sharing the response in text.
+  * Added Vanilla CSS `TaskExecutionSteps`, `ActionApprovalCard`, `IntegrationsModal` ("Connections"), and Diagnostics MCP readiness telemetry in `client/`.
+
 ### Planned (Phase 2: Persistent Memory & SQLite Storage)
 * Integrate SQLite schema (`conversations`, `messages`, `memories`, `settings`) into the Express backend.
 * Implement session persistence and conversation management APIs.

@@ -68,6 +68,76 @@ function initializeSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token);
     CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+
+    CREATE TABLE IF NOT EXISTS user_integrations (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'connected',
+      account_label TEXT,
+      scopes_json TEXT,
+      encrypted_credentials TEXT NOT NULL,
+      metadata_json TEXT,
+      expires_at INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE(user_id, provider),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_integrations_user_provider ON user_integrations(user_id, provider);
+
+    CREATE TABLE IF NOT EXISTS action_requests (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      conversation_id TEXT,
+      request_id TEXT,
+      tool_name TEXT NOT NULL,
+      server_name TEXT NOT NULL DEFAULT 'ruan-local',
+      tier INTEGER NOT NULL,
+      summary TEXT NOT NULL,
+      args_json TEXT NOT NULL,
+      resolved_targets_json TEXT,
+      pending_plan_json TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      decided_at INTEGER,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_action_requests_user_status ON action_requests(user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_action_requests_expires ON action_requests(expires_at);
+
+    CREATE TABLE IF NOT EXISTS action_audit_log (
+      id TEXT PRIMARY KEY,
+      action_request_id TEXT,
+      user_id TEXT NOT NULL,
+      tool_name TEXT NOT NULL,
+      tier INTEGER NOT NULL,
+      args_json TEXT,
+      result_json TEXT,
+      status TEXT NOT NULL,
+      error_message TEXT,
+      duration_ms INTEGER,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_action_audit_user_created ON action_audit_log(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS tool_permissions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      scope_key TEXT NOT NULL,
+      decision TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER,
+      UNIQUE(user_id, scope_key),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_tool_permissions_user_scope ON tool_permissions(user_id, scope_key);
   `);
 }
 

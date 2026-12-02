@@ -185,6 +185,23 @@ export default function DiagnosticsModal({
                   {healthData?.services?.tts?.error || (healthData?.services?.tts?.status === 'ready' ? 'Kokoro-82M ONNX active with sentence chunking and interruption support.' : 'Text-to-speech service offline or uninitialized.')}
                 </p>
               </div>
+
+              {/* MCP Server & Local Tools */}
+              <div className="subsystem-card">
+                <div className="subsystem-top font-mono">
+                  <span>🛠️ MCP TASK SERVER</span>
+                  <span className={`pill ${healthData?.services?.mcp?.status === 'ready' ? 'connected' : (healthData?.services?.mcp?.status || 'uninitialized')}`}>
+                    {healthData?.services?.mcp?.status === 'ready' ? '● READY' : (healthData?.services?.mcp?.status?.toUpperCase() || 'UNINITIALIZED')}
+                  </span>
+                </div>
+                <div className="subsystem-props font-mono">
+                  <div><span>TOOLS:</span> <strong>{healthData?.services?.mcp?.toolCount ?? 0} registered</strong></div>
+                  <div><span>CATEGORIES:</span> <strong>{(healthData?.services?.mcp?.categories || []).join(', ') || '—'}</strong></div>
+                </div>
+                <p className="subsystem-note">
+                  {healthData?.services?.mcp?.error || (healthData?.services?.mcp?.status === 'ready' ? 'Local stdio MCP host active with permission-gated Windows & integration tools.' : 'MCP subsystem offline or disabled.')}
+                </p>
+              </div>
             </div>
           </div>
 

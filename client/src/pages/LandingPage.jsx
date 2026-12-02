@@ -22,6 +22,7 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
   const heroRef = useRef(null);
   const bootRef = useRef(null);
   const bootFillRef = useRef(null);
+  const bootPctRef = useRef(null);
   const bootWordRef = useRef(null);
   const bootTextRef = useRef(null);
   const bootBarRef = useRef(null);
@@ -453,7 +454,7 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
     const bootOrb = createOrb(bootCanvasRef.current);
     const startT = performance.now();
     let finished = false;
-    const T_TOTAL = RM ? 1300 : 6000;
+    const T_TOTAL = RM ? 1300 : 6700;
 
     function ease(x) {
       return 1 - Math.pow(1 - x, 3);
@@ -493,9 +494,12 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
         bootBarRef.current.classList.add('show');
       }
 
-      const pr = RM ? clampVal(e / T_TOTAL) : clampVal((e - 4100) / 1600);
+      const pr = RM ? clampVal(e / T_TOTAL) : clampVal((e - 4100) / 2300);
       if (bootFillRef.current) {
         bootFillRef.current.style.width = `${(pr * 100).toFixed(1)}%`;
+      }
+      if (bootPctRef.current) {
+        bootPctRef.current.textContent = `${Math.round(pr * 100)}%`;
       }
 
       if (e >= T_TOTAL) {
@@ -930,7 +934,17 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
         <div className="boot-ui">
           <div className="boot-word" id="bootWord" ref={bootWordRef}>Ruan <b>AI</b></div>
           <div className="boot-text" id="bootText" ref={bootTextRef}>INITIALIZING INTELLIGENCE...</div>
-          <div className="boot-bar" id="bootBar" ref={bootBarRef}><i id="bootFill" ref={bootFillRef}></i></div>
+          <div className="boot-bar" id="bootBar" ref={bootBarRef}>
+            <div className="bl-meta">
+              <span>LOADING CORE</span>
+              <b id="bootPct" ref={bootPctRef}>0%</b>
+            </div>
+            <div className="bl-track">
+              <div className="bl-fill" id="bootFill" ref={bootFillRef}>
+                <span className="bl-head"></span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1044,7 +1058,7 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                   }}
                 >
                   <span className="pulse"></span>
-                  <span>Project status <b>Under active development</b></span>
+                  <span>Status <b>Active · ReAct MCP, Voice &amp; Web Search Live</b></span>
                 </div>
                 <h1 className="h-item" style={{ '--i': 1 }}>
                   <span className="l1">Your AI.</span>
@@ -1052,7 +1066,7 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                   <span className="l3">Your Rules.</span>
                 </h1>
                 <p className="sub h-item" style={{ '--i': 2 }}>
-                  Meet Ruan — a personal AI companion designed to understand your world, remember what matters and help you get things done.
+                  Meet Ruan — a local-first AI companion with streaming Push-to-Talk voice, a 56-tool ReAct MCP orchestrator, live web synthesis, and Tier 0–3 approvals. SQLite long-term memory and the Electron desktop shell remain next on the roadmap.
                 </p>
                 <div className="cta-row h-item" style={{ '--i': 3 }}>
                   <button className="btn primary" type="button" onClick={() => navigateTo('/app')}>
@@ -1084,9 +1098,9 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                     </g>
                   </svg>
                 </div>
-                <span className="orb-label ol1">Local model</span>
+                <span className="orb-label ol1">LM Studio · NIM</span>
                 <span className="orb-label ol2">Voice in · out</span>
-                <span className="orb-label ol3">Agents · planned</span>
+                <span className="orb-label ol3">56 MCP tools · ReAct</span>
               </div>
             </div>
           </div>
@@ -1095,13 +1109,13 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
         {/* MARQUEE */}
         <div className="marquee" aria-hidden="true">
           <div className="marquee-track">
-            {['LOCAL-FIRST', 'PRIVATE BY DESIGN', 'OPEN & EXTENSIBLE', 'LM STUDIO', 'VOICE IN · VOICE OUT', 'PERMISSION-BASED', 'EXPRESS BACKEND', 'AGENTS · PLANNED'].map((item, idx) => (
+            {['LOCAL-FIRST', 'PRIVATE BY DESIGN', 'LM STUDIO · NVIDIA NIM', 'WEB SEARCH + LLM', 'VOICE IN · VOICE OUT', 'TIER 0-3 APPROVALS', '56 MCP TOOLS', 'REACT ORCHESTRATOR'].map((item, idx) => (
               <span key={`mq1-${idx}`}>
                 {item}
                 <svg viewBox="0 0 112 119"><use href="#glyph" /></svg>
               </span>
             ))}
-            {['LOCAL-FIRST', 'PRIVATE BY DESIGN', 'OPEN & EXTENSIBLE', 'LM STUDIO', 'VOICE IN · VOICE OUT', 'PERMISSION-BASED', 'EXPRESS BACKEND', 'AGENTS · PLANNED'].map((item, idx) => (
+            {['LOCAL-FIRST', 'PRIVATE BY DESIGN', 'LM STUDIO · NVIDIA NIM', 'WEB SEARCH + LLM', 'VOICE IN · VOICE OUT', 'TIER 0-3 APPROVALS', '56 MCP TOOLS', 'REACT ORCHESTRATOR'].map((item, idx) => (
               <span key={`mq2-${idx}`}>
                 {item}
                 <svg viewBox="0 0 112 119"><use href="#glyph" /></svg>
@@ -1136,9 +1150,9 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                   <circle cx="16" cy="11" r="5" />
                   <path d="M5 27c1.5-6 5.5-9 11-9s9.5 3 11 9" />
                 </svg>
-                <span className="mono">Personal intelligence</span>
-                <h3>It learns your context, not everyone's.</h3>
-                <p>Ruan is built to hold on to the projects, preferences and routines that make help useful to you in particular.</p>
+                <span className="mono">Personal &amp; connected context</span>
+                <h3>Threads today, SQLite memory next.</h3>
+                <p>Ruan already reads connected Google Workspace, Notion, GitHub, and LeetCode accounts safely through encrypted vault tokens; cross-session SQLite semantic memory is next in Phase 2.</p>
               </div>
 
               <div className="pcard rv">
@@ -1149,7 +1163,7 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                 </svg>
                 <span className="mono">Local-first execution</span>
                 <h3>Models run on your hardware.</h3>
-                <p>Language models are served locally through LM Studio, so the core loop of reading, thinking and replying stays on your machine.</p>
+                <p>Served locally through LM Studio by default, with optional NVIDIA NIM cloud switching, vision/PDF parsing, and live web synthesis only when you enable it.</p>
               </div>
 
               <div className="pcard rv">
@@ -1159,7 +1173,7 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                 </svg>
                 <span className="mono">Ownership and control</span>
                 <h3>You approve what matters.</h3>
-                <p>Anything that touches your files or applications is designed to ask first, and to show what it intends to do.</p>
+                <p>A real SQLite-backed Tier 0–3 Permission Gate pauses file changes, app launches, and external writes like sending emails until you explicitly approve once or per session.</p>
               </div>
 
               <div className="pcard rv">
@@ -1182,7 +1196,7 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
           <div className="wrap">
             <div className="eyebrow rv">Core capabilities</div>
             <h2 className="h2 rv">Six abilities, honestly labeled.</h2>
-            <p className="lead rv">Ruan is a work in progress. Each capability shows where it stands today, and the interactive previews are simulations of the intended experience.</p>
+            <p className="lead rv">Every capability shows honestly what is live today, what is partial, and where Ruan still lacks behind on its roadmap. The interactive panels below demonstrate each workflow.</p>
 
             <div className="cap-layout">
               <aside className="rail" aria-label="Capabilities">
@@ -1199,11 +1213,11 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                 {/* 1. Conversational Intelligence */}
                 <article className="scene" id="c1">
                   <div className="scene-head">
-                    <span className="chip dev"><i></i>In development</span>
+                    <span className="chip live"><i></i>Live · Implemented</span>
                     <span className="mono">conversation.core</span>
                   </div>
-                  <h3>Conversational Intelligence</h3>
-                  <p>Natural back-and-forth text with a model that runs on your own machine, streamed as it thinks.</p>
+                  <h3>Conversational Intelligence &amp; Web Search</h3>
+                  <p>Stream Markdown and runnable code from local LM Studio or optional NVIDIA NIM, attach images or PDFs, or toggle Search web to combine live internet sources with LLM reasoning.</p>
                   <div className="panel rv">
                     <div className="panel-bar">
                       <span>Session · local model</span>
@@ -1222,20 +1236,20 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                     </div>
                   </div>
                   <div className="tagrow">
-                    <span>Talks to LM Studio's local server</span>
-                    <span>Streams replies as they are written</span>
-                    <span>Keeps the thread of the conversation</span>
+                    <span>LM Studio local + optional NVIDIA NIM cloud</span>
+                    <span>Live Web Search with clickable source chips</span>
+                    <span>Vision attachments, PDFs &amp; image generation</span>
                   </div>
                 </article>
 
                 {/* 2. Natural Voice Interaction */}
                 <article className="scene" id="c2">
                   <div className="scene-head">
-                    <span className="chip dev"><i></i>In development</span>
+                    <span className="chip live"><i></i>Live · Non-blocking fallback</span>
                     <span className="mono">voice.io</span>
                   </div>
                   <h3>Natural Voice Interaction</h3>
-                  <p>Speak to Ruan and hear it answer. Voice runs as its own pipeline that feeds the same conversation engine as text.</p>
+                  <p>Push-to-Talk speech recognition feeds the same chat pipeline as text, with instant playback interruption and automatic text-only fallback if the Python voice service is offline.</p>
                   <div className="panel rv">
                     <div className="panel-bar">
                       <span>Voice channel</span>
@@ -1259,20 +1273,20 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                     </div>
                   </div>
                   <div className="tagrow">
-                    <span>Microphone input with speech-to-text</span>
-                    <span>Spoken replies through streaming text-to-speech</span>
-                    <span>Real-world low latency (&lt;540ms TTFP)</span>
+                    <span>faster-whisper Push-to-Talk (EN / HI / Hinglish)</span>
+                    <span>Streaming Kokoro 82M TTS (&lt;540ms TTFP)</span>
+                    <span>Graceful text fallback when voice engine is offline</span>
                   </div>
                 </article>
 
                 {/* 3. Persistent Memory */}
                 <article className="scene" id="c3">
                   <div className="scene-head">
-                    <span className="chip plan"><i></i>Planned · Phase 2</span>
+                    <span className="chip dev"><i></i>Partial · Phase 2 Behind</span>
                     <span className="mono">memory.store</span>
                   </div>
                   <h3>Persistent Memory</h3>
-                  <p>Ruan is meant to carry what matters from one conversation into the next, stored locally and organized by kind.</p>
+                  <p>What it does today: browser localStorage saves active chat threads, while SQLite stores auth, encrypted integrations, and action audit logs. What lacks behind: cross-session semantic memory sync and context compaction are still planned.</p>
                   <div className="panel rv">
                     <div className="panel-bar">
                       <span>Memory map</span>
@@ -1323,20 +1337,20 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                     </p>
                   </div>
                   <div className="tagrow">
-                    <span>Preferences, projects, facts and routines</span>
-                    <span>Recall relevant context on request</span>
-                    <span>Memories you can read, edit and delete</span>
+                    <span>Live today: localStorage threads + audit log DB</span>
+                    <span>Planned: SQLite conversation &amp; vector memory</span>
+                    <span>Planned: Inspect, edit &amp; forget long-term facts</span>
                   </div>
                 </article>
 
                 {/* 4. Agentic Workflows */}
                 <article className="scene" id="c4">
                   <div className="scene-head">
-                    <span className="chip plan"><i></i>Planned · Phase 3</span>
+                    <span className="chip live"><i></i>Live · ReAct Engine</span>
                     <span className="mono">agents.orchestrator</span>
                   </div>
                   <h3>Agentic Workflows</h3>
-                  <p>Hand Ruan a goal instead of a prompt. An orchestration layer breaks it into steps, picks tools and checks the result.</p>
+                  <p>A multi-step ReAct (Reason → Act → Observe) orchestrator with JSON self-repair, loop guardrails, live MCP sub-step progress, and post-approval continuation. Durable LangGraph checkpoints and background cron autonomy are still ahead.</p>
                   <div className="panel rv">
                     <div className="panel-bar">
                       <span>Goal · “Prepare my weekly summary”</span>
@@ -1377,20 +1391,20 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                     </div>
                   </div>
                   <div className="tagrow">
-                    <span>Multi-step plans, not one-shot replies</span>
-                    <span>Tool calls routed by the orchestrator</span>
-                    <span>Every step visible as it happens</span>
+                    <span>Live: ReAct multi-step Reason → Act → Observe</span>
+                    <span>Live: Granular MCP sub-step trace &amp; auto-resume</span>
+                    <span>Lacks: Durable LangGraph state &amp; background jobs</span>
                   </div>
                 </article>
 
                 {/* 5. Computer Interaction */}
                 <article className="scene" id="c5">
                   <div className="scene-head">
-                    <span className="chip plan"><i></i>Planned · Phase 4</span>
+                    <span className="chip live"><i></i>Live · 56 MCP Tools</span>
                     <span className="mono">computer.access</span>
                   </div>
-                  <h3>Computer Interaction</h3>
-                  <p>Ruan is being designed to work with your files and applications, one approved action at a time.</p>
+                  <h3>Computer &amp; Cloud Interaction</h3>
+                  <p>Over stdio MCP, Ruan manages path-guarded Windows files, launches apps, toggles Wi-Fi/Bluetooth/audio, searches the web, and connects Google Gmail, Calendar, Tasks, Notion, GitHub, and LeetCode behind Tier 0–3 confirmations. Electron desktop tray integration (Phase 5) is still planned.</p>
                   <div className="panel rv">
                     <div className="panel-bar">
                       <span>Permission request</span>
@@ -1412,20 +1426,20 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                     <div className="scope"><span>files:read</span><span>files:write</span><span>apps:launch</span></div>
                   </div>
                   <div className="tagrow">
-                    <span>Read and organize files in folders you choose</span>
-                    <span>Operate applications on your behalf</span>
-                    <span>Sensitive actions ask before they run</span>
+                    <span>Windows Known-Folder guard, apps &amp; WinRT controls</span>
+                    <span>Encrypted vault: Gmail, Calendar, Tasks, Notion, GitHub, LeetCode</span>
+                    <span>Lacks: Native Electron tray app &amp; UI automation (Phase 5)</span>
                   </div>
                 </article>
 
                 {/* 6. Privacy and Local Execution */}
                 <article className="scene" id="c6">
                   <div className="scene-head">
-                    <span className="chip prin"><i></i>Design principle</span>
+                    <span className="chip live"><i></i>Implemented · Zero Token Leakage</span>
                     <span className="mono">privacy.local</span>
                   </div>
                   <h3>Privacy and Local Execution</h3>
-                  <p>The model, the backend and the memory are designed to sit on your own machine, inside a boundary you control.</p>
+                  <p>OAuth tokens stay AES-256-GCM encrypted in SQLite and are injected exclusively through an ephemeral 127.0.0.1 loopback broker — secrets never enter LLM tool arguments or prompts.</p>
                   <div className="panel rv">
                     <div className="panel-bar">
                       <span>Trust boundary</span>
@@ -1501,39 +1515,39 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                 </div>
               </div>
               <ol className="flow f5" id="flowCore">
-                <li className="node" data-say="Your message enters through the interface.">
-                  <div className="k"><span>Interface</span><span className="chip dev" style={{ padding: '2px 8px' }}><i></i>Dev</span></div>
+                <li className="node" data-say="Your message enters through the React + Vanilla CSS interface.">
+                  <div className="k"><span>Interface</span><span className="chip live" style={{ padding: '2px 8px' }}><i></i>Live</span></div>
                   <h4>User Interface</h4>
-                  <p>Where you type, speak and review what Ruan is doing.</p>
-                  <div className="sub">web client</div>
+                  <p>Chat UI, Voice Capture, Search Web toggle, and Approval cards.</p>
+                  <div className="sub">react · vanilla css</div>
                   <span className="wire"><i></i></span>
                 </li>
-                <li className="node" data-say="The Express backend receives it and opens a stream.">
-                  <div className="k"><span>Server</span><span className="chip dev" style={{ padding: '2px 8px' }}><i></i>Dev</span></div>
+                <li className="node" data-say="Express validates session cookies, runs optional Web Search, and streams SSE.">
+                  <div className="k"><span>Server</span><span className="chip live" style={{ padding: '2px 8px' }}><i></i>Live</span></div>
                   <h4>Express Backend</h4>
-                  <p>Receives requests, holds session state and streams replies back.</p>
-                  <div className="sub">node · express</div>
+                  <p>Auth gate, Web Search synthesis, Vault broker, and SSE streams.</p>
+                  <div className="sub">127.0.0.1:5000 · express</div>
                   <span className="wire"><i></i></span>
                 </li>
-                <li className="node" data-say="LM Studio writes the reply on your machine.">
-                  <div className="k"><span>Model</span><span className="chip dev" style={{ padding: '2px 8px' }}><i></i>Dev</span></div>
-                  <h4>Local LLM</h4>
-                  <p>Language model served on your machine by LM Studio.</p>
-                  <div className="sub">LM Studio · localhost:1234 by default</div>
+                <li className="node" data-say="LM Studio (local) or optional NVIDIA NIM writes the reply.">
+                  <div className="k"><span>Model</span><span className="chip live" style={{ padding: '2px 8px' }}><i></i>Live</span></div>
+                  <h4>LLM Runtime</h4>
+                  <p>Served locally via LM Studio or switched per-chat to NVIDIA NIM.</p>
+                  <div className="sub">LM Studio · localhost:1234</div>
                   <span className="wire"><i></i></span>
                 </li>
-                <li className="node plan" data-say="Agent orchestration plans any extra steps (planned).">
-                  <div className="k"><span>Agents</span><span className="chip plan" style={{ padding: '2px 8px' }}>Planned</span></div>
-                  <h4>Agent Orchestration</h4>
-                  <p>Plans multi-step tasks and decides which tool runs next.</p>
-                  <div className="sub">planner · router</div>
+                <li className="node" data-say="ReAct orchestrator reasons step-by-step and picks MCP tools.">
+                  <div className="k"><span>Agents</span><span className="chip live" style={{ padding: '2px 8px' }}><i></i>Live</span></div>
+                  <h4>ReAct Orchestrator</h4>
+                  <p>Reason → Act → Observe loop with self-repair and step tracing.</p>
+                  <div className="sub">taskOrchestrator · stdio MCP</div>
                   <span className="wire"><i></i></span>
                 </li>
-                <li className="node plan" data-say="Tools and memory add context, behind your permissions (planned).">
-                  <div className="k"><span>Context</span><span className="chip plan" style={{ padding: '2px 8px' }}>Planned</span></div>
-                  <h4>Tools and Memory</h4>
-                  <p>Files, applications and the persistent store behind them.</p>
-                  <div className="sub">permission-gated</div>
+                <li className="node" data-say="56 MCP tools run behind Tier 0-3 approvals; SQLite semantic memory is Phase 2.">
+                  <div className="k"><span>Tools · Vault</span><span className="chip dev" style={{ padding: '2px 8px' }}><i></i>Partial Mem</span></div>
+                  <h4>56 MCP Tools &amp; Store</h4>
+                  <p>Files, apps, web search &amp; cloud tools live; SQLite long-term memory next.</p>
+                  <div className="sub">permission-gated · AES-256-GCM</div>
                   <span className="wire"><i></i></span>
                 </li>
               </ol>
@@ -1590,7 +1604,7 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
               </ol>
               <p className="say" id="sayVoice" aria-live="polite">{sayVoiceText}</p>
             </div>
-            <p className="arch-note rv">Component names describe the intended design. Speech engines and the model are configurable, and Phases 3 to 5 are not yet built.</p>
+            <p className="arch-note rv">Core Foundation, Streaming Voice (with text fallback), Live Web Search, ReAct Agent Orchestration, and 56 MCP Tools are live today. What still lags behind: Phase 2 backend SQLite semantic memory, Phase 5 Electron desktop shell, and Phase 6 wake-word autonomy.</p>
           </div>
         </section>
 
@@ -1619,30 +1633,30 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
             </div>
 
             <div className="tiers-label rv">
-              <span className="mono">Permission tiers · design intent</span>
-              <span className="mono">The more it can change, the more often it asks</span>
+              <span className="mono">Permission tiers · implemented in SQLite PermissionGate</span>
+              <span className="mono">The more it can change, the stricter the confirmation</span>
             </div>
 
             <div className="tiers rv">
               <div className="tier" style={{ '--t': 0 }}>
-                <span className="chip">Never asks</span>
-                <h3>Talk</h3>
-                <p>Chat and answer questions. No access to your files or apps.</p>
+                <span className="chip live"><i></i>Tier 0 · Auto</span>
+                <h3>Converse &amp; Status</h3>
+                <p>Chat, allowed-root listing, daily challenge, and system health telemetry.</p>
               </div>
               <div className="tier" style={{ '--t': 1 }}>
-                <span className="chip">Once per folder</span>
-                <h3>Look</h3>
-                <p>Read files in folders you chose. Nothing is written or moved.</p>
+                <span className="chip live"><i></i>Tier 1 · Safe Read</span>
+                <h3>Inspect &amp; Search</h3>
+                <p>Search allowed folders, read emails/calendar/Notion/GitHub, and SSRF-safe web search.</p>
               </div>
               <div className="tier" style={{ '--t': 2 }}>
-                <span className="chip">Before each batch</span>
-                <h3>Change</h3>
-                <p>Create, rename or edit files, with the plan shown first.</p>
+                <span className="chip dev"><i></i>Tier 2 · Once or 4h Session</span>
+                <h3>Reversible Changes</h3>
+                <p>Non-conflicting file copies, Wi-Fi/Bluetooth/audio controls, calendar events, and Gmail drafts.</p>
               </div>
               <div className="tier" style={{ '--t': 3 }}>
-                <span className="chip dev"><i></i>Every time</span>
-                <h3>Act</h3>
-                <p>Launch applications or run system-level actions after explicit approval.</p>
+                <span className="chip dev"><i></i>Tier 3 · Strict Confirm</span>
+                <h3>High-Impact Writes</h3>
+                <p>Send emails via Gmail, trash files/messages, launch apps, or overwrite paths.</p>
               </div>
             </div>
 
@@ -1663,13 +1677,13 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
             <p className="lead rv">Guides are written alongside the code. Each page below lands with the phase it belongs to.</p>
             <div className="docs-grid">
               <div className="rv">
-                <div className="doc-row"><span className="p">/01</span><div><h3>Getting Started</h3><p>What Ruan is and how to reach your first reply.</p></div><span className="chip dev"><i></i>Active</span></div>
-                <div className="doc-row"><span className="p">/02</span><div><h3>Installation</h3><p>Node, LM Studio and the backend on your machine.</p></div><span className="chip dev"><i></i>Active</span></div>
-                <div className="doc-row"><span className="p">/03</span><div><h3>Configuration</h3><p>Model endpoint, ports and environment settings.</p></div><span className="chip dev"><i></i>Active</span></div>
-                <div className="doc-row"><span className="p">/04</span><div><h3>Architecture</h3><p>Layers, data flow and extension points.</p></div><span className="chip dev"><i></i>Active</span></div>
-                <div className="doc-row"><span className="p">/05</span><div><h3>Voice Setup</h3><p>faster-whisper STT and streaming Kokoro TTS.</p></div><span className="chip dev"><i></i>Active</span></div>
-                <div className="doc-row"><span className="p">/06</span><div><h3>Development Guide</h3><p>Project layout, conventions and how to contribute.</p></div><span className="chip plan">Planned</span></div>
-                <div className="doc-row"><span className="p">/07</span><div><h3>API Reference</h3><p>Backend routes, streaming format and events.</p></div><span className="chip plan">Planned</span></div>
+                <div className="doc-row"><span className="p">/01</span><div><h3>Getting Started</h3><p>Prerequisites, monorepo install and reaching your first reply.</p></div><span className="chip live"><i></i>Active</span></div>
+                <div className="doc-row"><span className="p">/02</span><div><h3>Installation &amp; Vault</h3><p>Node, LM Studio, Google OAuth setup and encrypted integrations.</p></div><span className="chip live"><i></i>Active</span></div>
+                <div className="doc-row"><span className="p">/03</span><div><h3>Configuration</h3><p>LM Studio, NVIDIA NIM, Web Search keys and MCP env settings.</p></div><span className="chip live"><i></i>Active</span></div>
+                <div className="doc-row"><span className="p">/04</span><div><h3>Architecture</h3><p>Express host, ReAct orchestrator, loopback token broker &amp; MCP.</p></div><span className="chip live"><i></i>Active</span></div>
+                <div className="doc-row"><span className="p">/05</span><div><h3>Voice &amp; Fallback</h3><p>faster-whisper STT, streaming Kokoro TTS and text fallback.</p></div><span className="chip live"><i></i>Active</span></div>
+                <div className="doc-row"><span className="p">/06</span><div><h3>Development Guide</h3><p>Project boundaries (AGENTS.md), tests and coding standards.</p></div><span className="chip live"><i></i>Active</span></div>
+                <div className="doc-row"><span className="p">/07</span><div><h3>API Reference</h3><p>Chat SSE events, action approvals, vault &amp; health routes.</p></div><span className="chip live"><i></i>Active</span></div>
               </div>
 
               <div className="term rv">
@@ -1711,13 +1725,13 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
 
                 {activeTab === 'install' && (
                   <pre id="pane-install" role="tabpanel" aria-labelledby="tab-install">
-                    <span className="c"># 1. Start local server in LM Studio</span>{'\n'}
+                    <span className="c"># 1. Start local server in LM Studio (or configure NVIDIA_NIM_API_KEY)</span>{'\n'}
                     <span className="c">#    Default address: http://localhost:1234/v1</span>{'\n\n'}
-                    <span className="c"># 2. Clone repository & install</span>{'\n'}
-                    <span className="g">$</span> git clone https://github.com/ruhaannarang/Ruan-AI.git{'\n'}
-                    <span className="g">$</span> cd Ruan-AI{'\n\n'}
-                    <span className="c"># 3. Start Express backend & React client</span>{'\n'}
-                    <span className="g">$</span> npm --prefix server start{'\n'}
+                    <span className="c"># 2. Clone repository &amp; install all JS packages</span>{'\n'}
+                    <span className="g">$</span> npm --prefix server install &amp;&amp; npm --prefix mcp-server install{'\n'}
+                    <span className="g">$</span> npm --prefix client install{'\n\n'}
+                    <span className="c"># 3. Start Express + MCP backend &amp; React client</span>{'\n'}
+                    <span className="g">$</span> npm --prefix server run dev{'\n'}
                     <span className="g">$</span> npm --prefix client run dev
                   </pre>
                 )}
@@ -1726,25 +1740,25 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                   <pre id="pane-config" role="tabpanel" aria-labelledby="tab-config">
                     <span className="c"># server/.env (example)</span>{'\n'}
                     <span className="v">PORT</span>=5000{'\n'}
-                    <span className="v">HOST</span>=127.0.0.1{'\n'}
                     <span className="v">LM_STUDIO_BASE_URL</span>=http://localhost:1234/v1{'\n'}
-                    <span className="v">LM_STUDIO_MODEL</span>=gemma-4-e2b-it-qat{'\n\n'}
-                    <span className="c"># Connect local voice microservice</span>{'\n'}
+                    <span className="v">NVIDIA_NIM_API_KEY</span>=        <span className="c"># optional cloud switch</span>{'\n'}
+                    <span className="v">WEB_SEARCH_ENABLED</span>=true{'\n'}
+                    <span className="v">TAVILY_API_KEY</span>=            <span className="c"># optional (zero-config DDG/Bing/Wiki works too)</span>{'\n'}
                     <span className="v">VOICE_SERVICE_URL</span>=http://127.0.0.1:8008
                   </pre>
                 )}
 
                 {activeTab === 'voice' && (
                   <pre id="pane-voice" role="tabpanel" aria-labelledby="tab-voice">
-                    <span className="c"># Voice setup & pipeline</span>{'\n'}
-                    <span className="g">1.</span> Run Python service: <span className="v">python voice-service/app.py</span>{'\n'}
-                    <span className="g">2.</span> Faster-whisper handles multilingual Push-to-Talk STT{'\n'}
-                    <span className="g">3.</span> SentenceBuffer streams tokens to Kokoro 82M TTS{'\n'}
-                    <span className="g">4.</span> AudioQueuePlayer plays speech in real-time (&lt;540ms TTFP)
+                    <span className="c"># Voice setup &amp; automatic text fallback</span>{'\n'}
+                    <span className="g">1.</span> Run optional service: <span className="v">python voice-service/app.py</span>{'\n'}
+                    <span className="g">2.</span> faster-whisper handles multilingual Push-to-Talk STT{'\n'}
+                    <span className="g">3.</span> SentenceBuffer streams tokens to Kokoro 82M TTS (&lt;540ms TTFP){'\n'}
+                    <span className="g">4.</span> If offline, Ruan shows a notice and continues cleanly in text
                   </pre>
                 )}
 
-                <div className="term-foot">Active commands and variables for Ruan AI v0.1.0-alpha.7.</div>
+                <div className="term-foot">Current status across docs, routes, and 56 registered MCP tools.</div>
               </div>
             </div>
           </div>
@@ -1753,56 +1767,56 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
         {/* ROADMAP SECTION */}
         <section className="section" id="roadmap" style={{ paddingTop: 0 }}>
           <div className="wrap">
-            <div className="eyebrow rv">Roadmap</div>
-            <h2 className="h2 rv">Six phases, one at a time.</h2>
-            <p className="lead rv">Order can shift as the project learns. Phase 1 is actively complete.</p>
+            <div className="eyebrow rv">Roadmap · Live vs. Pending</div>
+            <h2 className="h2 rv">Six phases, tracked honestly.</h2>
+            <p className="lead rv">Core Chat, Voice, Live Web Search, ReAct Orchestration, and 56 MCP Tools are already live. Here is what ships today and where Ruan still lacks behind.</p>
             <ol className="road rv">
-              <li className="ph now">
+              <li className="ph">
                 <span className="pt"></span>
                 <div className="big">1</div>
                 <div className="n">Phase 1</div>
-                <h3>Core Foundation &amp; Streaming Voice</h3>
-                <p>Chat with local Gemma 4, faster-whisper STT, and streaming Kokoro TTS.</p>
-                <span className="chip dev"><i></i>Complete</span>
+                <h3>Core Foundation, Voice &amp; Web</h3>
+                <p>LM Studio + NVIDIA NIM chat, faster-whisper + Kokoro TTS with text fallback, and live Web Search.</p>
+                <span className="chip live"><i></i>Complete</span>
               </li>
-              <li className="ph">
+              <li className="ph now">
                 <span className="pt"></span>
                 <div className="big">2</div>
-                <div className="n">Phase 2</div>
-                <h3>Persistent Memory</h3>
-                <p>Local SQLite memory and session threads that carry across conversations.</p>
-                <span className="chip plan">Planned</span>
+                <div className="n">Phase 2 · Current Focus</div>
+                <h3>Persistent SQLite Memory</h3>
+                <p>Lacks behind: threads use browser localStorage today; server SQLite threads &amp; semantic recall are next.</p>
+                <span className="chip dev"><i></i>In Progress</span>
               </li>
               <li className="ph">
                 <span className="pt"></span>
                 <div className="big">3</div>
                 <div className="n">Phase 3</div>
                 <h3>Agentic Intelligence</h3>
-                <p>Multi-step plans with orchestrated tool use using LangGraph.js.</p>
-                <span className="chip plan">Planned</span>
+                <p>ReAct loop, self-repair, and live progress are live; durable LangGraph checkpoints remain next.</p>
+                <span className="chip live"><i></i>Core Live</span>
               </li>
               <li className="ph">
                 <span className="pt"></span>
                 <div className="big">4</div>
                 <div className="n">Phase 4</div>
-                <h3>Computer Interaction</h3>
-                <p>Approved access to local files and system applications.</p>
-                <span className="chip plan">Planned</span>
+                <h3>Computer &amp; Cloud Tools</h3>
+                <p>56 MCP tools (Windows files/apps/WinRT + Gmail, Calendar, Tasks, Notion, GitHub, LeetCode) + Tier 0–3 gate live.</p>
+                <span className="chip live"><i></i>Core Live</span>
               </li>
               <li className="ph">
                 <span className="pt"></span>
                 <div className="big">5</div>
                 <div className="n">Phase 5</div>
                 <h3>Desktop Application</h3>
-                <p>Electron desktop shell with system tray and global hotkeys.</p>
+                <p>Lacks behind: Electron shell (system tray, global hotkeys, OS integration) is scaffolded, not built yet.</p>
                 <span className="chip plan">Planned</span>
               </li>
               <li className="ph">
                 <span className="pt"></span>
                 <div className="big">6</div>
                 <div className="n">Phase 6</div>
-                <h3>Advanced Voice &amp; Autonomy</h3>
-                <p>Wake-word ("Hey Ruan"), hands-free dialogue and complex workflows.</p>
+                <h3>Wake-Word &amp; Autonomy</h3>
+                <p>Lacks behind: Push-to-Talk only today; hands-free &quot;Hey Ruan&quot; wake word and cron agents are future.</p>
                 <span className="chip plan">Planned</span>
               </li>
             </ol>
@@ -1874,7 +1888,7 @@ export default function LandingPage({ navigateTo, onOpenDiagnostics }) {
                     <i></i>Active Development • Diagnostics
                   </button>
                 </li>
-                <li style={{ color: 'var(--muted)', fontSize: '13.5px' }}>Phase 1.7 · Streaming Voice Active</li>
+                <li style={{ color: 'var(--muted)', fontSize: '13.5px' }}>v0.1-alpha · 56 MCP Tools · ReAct · Web Search</li>
               </ul>
             </div>
           </div>

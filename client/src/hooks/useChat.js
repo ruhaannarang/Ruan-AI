@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { streamChat, abortChat } from '../services/api';
+import { streamChat, abortChat, decideAction } from '../services/api';
 
-const SYSTEM_INSTRUCTION = 'You are Ruan AI, a personal AI assistant. Keep all responses short, simple, and easy to understand, just like a natural, real-life conversation. Avoid long explanations, fluff, or walls of text. Never use emojis in your responses so speech stays clean and natural. When given a direct task, instruction, or command to do something, start with "Yes boss". For questions, greetings, or explanations, answer directly without saying "Yes boss".';
+const SYSTEM_INSTRUCTION =
+  'You are Ruan AI, a helpful personal AI assistant. Be clear, concise, and avoid unnecessary fluff. Never use emojis so speech stays natural. When asked to write code, a program, script, or technical example, ALWAYS provide complete, runnable code inside fenced Markdown code blocks (for example ```c or ```python) — never merely describe code structure or tell the user to implement it themselves. Only start with "Yes boss" when confirming a concrete computer/app/tool action; for coding requests, questions, greetings, and explanations, answer directly without saying "Yes boss".';
 const STORAGE_KEY = 'ruan_ai_conversations_v1';
 const ACTIVE_CONV_KEY = 'ruan_ai_active_conv_id';
 const STORAGE_PROVIDER_KEY = 'ruan_ai_selected_provider';
 const STORAGE_IMAGE_PROVIDER_KEY = 'ruan_ai_image_provider';
+const STORAGE_WEB_SEARCH_KEY = 'ruan_ai_web_search_v1';
 
 const VALID_ROLES = new Set(['system', 'user', 'assistant']);
 
@@ -14,6 +16,44 @@ const VALID_ROLES = new Set(['system', 'user', 'assistant']);
  * @param {string} text
  * @returns {string}
  */
+function mergeToolStep(existingSteps, incomingStep) {
+  const list = Array.isArray(existingSteps) ? existingSteps : [];
+  if (incomingStep.parentStepId) {
+    const parentIdx = list.findIndex(s => s.stepId === incomingStep.parentStepId);
+    if (parentIdx >= 0) {
+      return list.map((s, i) => {
+        if (i !== parentIdx) return s;
+        const currentSubs = Array.isArray(s.subSteps) ? s.subSteps : [];
+        const subIdx = currentSubs.findIndex(sub => sub.stepId === incomingStep.stepId);
+        const subEntry = {
+          stepId: incomingStep.stepId,
+          status: incomingStep.status || 'completed',
+          message: incomingStep.message || ''
+        };
+        const nextSubs =
+          subIdx >= 0
+            ? currentSubs.map((sub, j) => (j === subIdx ? { ...sub, ...subEntry } : sub))
+            : [...currentSubs, subEntry];
+        return { ...s, subSteps: nextSubs };
+      });
+    }
+  }
+
+  const idx = list.findIndex(s => s.stepId === incomingStep.stepId);
+  if (idx >= 0) {
+    return list.map((s, i) =>
+      i === idx
+        ? {
+            ...s,
+            ...incomingStep,
+            subSteps: incomingStep.subSteps || s.subSteps
+          }
+        : s
+    );
+  }
+  return [...list, incomingStep];
+}
+
 function generateTitle(text) {
   if (!text) return 'New Chat';
   const clean = text.trim().replace(/\n+/g, ' ');
@@ -69,6 +109,24 @@ export function validateAndSanitizeConversations(raw) {
         if (typeof msg.content !== 'string') continue;
 
         // Strip transient streaming flags before persisting/restoring
+        const restoredAction = msg.actionRequest && typeof msg.actionRequest === 'object'
+          ? {
+              ...msg.actionRequest,
+              status:
+                (msg.actionRequest.status === 'pending' || msg.actionRequest.status === 'executing') &&
+                msg.actionRequest.expiresAt &&
+                msg.actionRequest.expiresAt <= Date.now()
+                  ? 'expired'
+                  : msg.actionRequest.status === 'executing'
+                    ? 'pending'
+                    : msg.actionRequest.status
+            }
+          : undefined;
+
+        const restoredSteps = Array.isArray(msg.toolSteps)
+          ? msg.toolSteps.map(s => (s.status === 'running' ? { ...s, status: 'completed' } : s))
+          : undefined;
+
         messages.push({
           id: msg.id,
           role: msg.role,
@@ -77,6 +135,9 @@ export function validateAndSanitizeConversations(raw) {
           isStreaming: false,
           isThinking: false,
           model: msg.model || (msg.role === 'assistant' ? 'gemma-4-e2b-it-qat' : undefined),
+          toolSteps: restoredSteps,
+          sources: Array.isArray(msg.sources) ? msg.sources.filter(s => s && typeof s.url === 'string') : undefined,
+          actionRequest: restoredAction,
           error: msg.error || null
         });
       }
@@ -125,6 +186,9 @@ function persistConversationsToStorage(conversations) {
         isStreaming: false,
         isThinking: false,
         model: m.model || (m.role === 'assistant' ? 'gemma-4-e2b-it-qat' : undefined),
+        toolSteps: Array.isArray(m.toolSteps) ? m.toolSteps : undefined,
+        sources: Array.isArray(m.sources) ? m.sources : undefined,
+        actionRequest: m.actionRequest || undefined,
         error: m.error || null
       }))
     }));
@@ -203,6 +267,20 @@ export function useChat(options = {}) {
     return 'cloud';
   });
 
+  // Live Web Search toggle (persisted across sessions)
+  const [webSearchEnabled, setWebSearchEnabled] = useState(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        return localStorage.getItem(STORAGE_WEB_SEARCH_KEY) === 'true';
+      }
+    } catch {}
+    return false;
+  });
+
+  const toggleWebSearch = useCallback(() => {
+    setWebSearchEnabled(prev => !prev);
+  }, []);
+
   // Persist selected provider
   useEffect(() => {
     try {
@@ -220,6 +298,15 @@ export function useChat(options = {}) {
       }
     } catch {}
   }, [imageProvider]);
+
+  // Persist web search toggle
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(STORAGE_WEB_SEARCH_KEY, webSearchEnabled ? 'true' : 'false');
+      }
+    } catch {}
+  }, [webSearchEnabled]);
 
   // References to manage in-flight requests and avoid stale closures
   const activeRequestIdRef = useRef(null);
@@ -462,6 +549,7 @@ export function useChat(options = {}) {
     abortControllerRef.current = controller;
     generatingConvIdRef.current = targetConvId;
     let accumulatedText = '';
+    let ttsFailedForTurn = false;
 
     setIsGenerating(true);
     setGeneratingConvId(targetConvId);
@@ -475,12 +563,68 @@ export function useChat(options = {}) {
           size: a.size,
           data: a.data || a.dataUrl
         })) : undefined,
+        conversationId: targetConvId,
         requestId: currentRequestId,
         signal: controller.signal,
         voice: optionsRef.current?.isVoiceMode === true,
         voiceOptions: optionsRef.current?.voiceOptions,
         provider: selectedProvider,
         imageProvider,
+        webSearch: webSearchEnabled,
+
+        onToolStep: (step) => {
+          if (controller.signal.aborted || activeRequestIdRef.current !== currentRequestId) {
+            return;
+          }
+          setConversations(prev =>
+            prev.map(c => {
+              if (c.id !== targetConvId) return c;
+              return {
+                ...c,
+                messages: c.messages.map(m => {
+                  if (m.id !== assistantMessageId) return m;
+                  return { ...m, toolSteps: mergeToolStep(m.toolSteps, step) };
+                })
+              };
+            })
+          );
+        },
+
+        onWebSources: (payload) => {
+          if (controller.signal.aborted || activeRequestIdRef.current !== currentRequestId) {
+            return;
+          }
+          const incoming = Array.isArray(payload?.sources) ? payload.sources : [];
+          if (incoming.length === 0) return;
+          setConversations(prev =>
+            prev.map(c => {
+              if (c.id !== targetConvId) return c;
+              return {
+                ...c,
+                messages: c.messages.map(m =>
+                  m.id === assistantMessageId ? { ...m, sources: incoming } : m
+                )
+              };
+            })
+          );
+        },
+
+        onApprovalRequest: (reqData) => {
+          if (controller.signal.aborted || activeRequestIdRef.current !== currentRequestId) {
+            return;
+          }
+          setConversations(prev =>
+            prev.map(c => {
+              if (c.id !== targetConvId) return c;
+              return {
+                ...c,
+                messages: c.messages.map(m =>
+                  m.id === assistantMessageId ? { ...m, actionRequest: reqData } : m
+                )
+              };
+            })
+          );
+        },
 
         // Status event from backend (e.g. 'Thinking...')
         onStatus: (status) => {
@@ -585,6 +729,9 @@ export function useChat(options = {}) {
           if (controller.signal.aborted || activeRequestIdRef.current !== currentRequestId) {
             return;
           }
+          if (err?.fatal || /unavailable|offline|timed out|failed/i.test(err?.error || '')) {
+            ttsFailedForTurn = true;
+          }
           if (optionsRef.current?.onAudioError) {
             optionsRef.current.onAudioError(err);
           }
@@ -627,7 +774,8 @@ export function useChat(options = {}) {
             optionsRef.current.onGenerationDone({
               id: assistantMessageId,
               content: accumulatedText,
-              conversationId: targetConvId
+              conversationId: targetConvId,
+              ttsFailed: ttsFailedForTurn
             });
           }
         },
@@ -701,6 +849,169 @@ export function useChat(options = {}) {
     }
   }, [activeId, isGenerating]);
 
+  const handleActionDecision = useCallback(async (convId, messageId, actionId, decision, scope = 'once') => {
+    setConversations(prev =>
+      prev.map(c => {
+        if (c.id !== convId) return c;
+        return {
+          ...c,
+          messages: c.messages.map(m => {
+            if (m.id !== messageId || !m.actionRequest || m.actionRequest.actionId !== actionId) return m;
+            const nextSteps = Array.isArray(m.toolSteps)
+              ? m.toolSteps.map(s =>
+                  s.status === 'awaiting_approval'
+                    ? {
+                        ...s,
+                        status: decision === 'approve' ? 'completed' : 'denied',
+                        message:
+                          decision === 'approve'
+                            ? 'Approved by user — starting execution'
+                            : 'Cancelled by user'
+                      }
+                    : s
+                )
+              : m.toolSteps;
+            return {
+              ...m,
+              toolSteps: nextSteps,
+              actionRequest: { ...m.actionRequest, status: 'executing', error: null }
+            };
+          })
+        };
+      })
+    );
+
+    try {
+      const res = await decideAction({
+        actionId,
+        decision,
+        scope,
+        voice: optionsRef.current?.isVoiceMode === true,
+        voiceOptions: optionsRef.current?.voiceOptions,
+        onStep: (step) => {
+          setConversations(prev =>
+            prev.map(c => {
+              if (c.id !== convId) return c;
+              return {
+                ...c,
+                messages: c.messages.map(m => {
+                  if (m.id !== messageId) return m;
+                  return { ...m, toolSteps: mergeToolStep(m.toolSteps, step) };
+                })
+              };
+            })
+          );
+        },
+        onAudioError: (err) => {
+          optionsRef.current?.onAudioError?.(err);
+        }
+      });
+
+      const finalStatus = res.status || (decision === 'deny' ? 'denied' : 'executed');
+
+      setConversations(prev =>
+        prev.map(c => {
+          if (c.id !== convId) return c;
+          const updatedMessages = c.messages.map(m => {
+            if (m.id !== messageId) return m;
+            const nextSteps = Array.isArray(m.toolSteps)
+              ? m.toolSteps.map(s =>
+                  s.status === 'awaiting_approval' && (!s.actionId || s.actionId === actionId)
+                    ? {
+                        ...s,
+                        status:
+                          finalStatus === 'executed'
+                            ? 'completed'
+                            : finalStatus === 'denied'
+                              ? 'denied'
+                              : 'error'
+                      }
+                    : s
+                )
+              : m.toolSteps;
+
+            let updatedContent = m.content;
+            if (res.continuationText && !res.nextApprovalRequest) {
+              const isPromptOnly =
+                typeof m.content === 'string' &&
+                /^Yes boss, please (confirm|review)/i.test(m.content.trim());
+              updatedContent = isPromptOnly
+                ? res.continuationText
+                : `${m.content ? `${m.content}\n\n` : ''}${res.continuationText}`;
+            }
+
+            return {
+              ...m,
+              content: updatedContent,
+              toolSteps: nextSteps,
+              actionRequest: m.actionRequest
+                ? {
+                    ...m.actionRequest,
+                    status: finalStatus,
+                    resultMessage: res.message,
+                    resultData: res.result || null
+                  }
+                : m.actionRequest
+            };
+          });
+
+          if (res.nextApprovalRequest) {
+            updatedMessages.push({
+              id: `msg_react_next_${Date.now()}`,
+              role: 'assistant',
+              content: res.continuationText || 'Please review the next action step.',
+              timestamp: Date.now(),
+              isStreaming: false,
+              isThinking: false,
+              actionRequest: res.nextApprovalRequest
+            });
+          }
+
+          return {
+            ...c,
+            updatedAt: Date.now(),
+            messages: updatedMessages
+          };
+        })
+      );
+
+      if (res.audioBase64 && optionsRef.current?.onDirectAudio) {
+        optionsRef.current.onDirectAudio(res.audioBase64, res.audioMimeType || 'audio/wav');
+      } else if (res.ttsUnavailable && optionsRef.current?.onAudioError) {
+        optionsRef.current.onAudioError({
+          error: res.ttsError || 'TTS unavailable',
+          userMessage:
+            res.ttsNotice ||
+            'Text-to-speech is not available right now — sharing confirmation in text.',
+          fatal: true
+        });
+      }
+
+      return res;
+    } catch (err) {
+      setConversations(prev =>
+        prev.map(c => {
+          if (c.id !== convId) return c;
+          return {
+            ...c,
+            messages: c.messages.map(m => {
+              if (m.id !== messageId || !m.actionRequest) return m;
+              return {
+                ...m,
+                actionRequest: {
+                  ...m.actionRequest,
+                  status: 'failed',
+                  error: err.message || 'Action execution failed'
+                }
+              };
+            })
+          };
+        })
+      );
+      throw err;
+    }
+  }, []);
+
   const activeConversation = conversations.find(c => c.id === activeId) || conversations[0];
 
   return {
@@ -713,11 +1024,15 @@ export function useChat(options = {}) {
     setSelectedProvider,
     imageProvider,
     setImageProvider,
+    webSearchEnabled,
+    setWebSearchEnabled,
+    toggleWebSearch,
     setActiveId,
     createNewChat,
     deleteConversation,
     renameConversation,
     sendMessage,
-    stopGeneration
+    stopGeneration,
+    handleActionDecision
   };
 }

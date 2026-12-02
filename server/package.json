@@ -9,6 +9,7 @@
     "dev": "node --watch src/app.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "better-sqlite3": "^13.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -16,6 +17,7 @@
     "express": "^4.21.1",
     "google-auth-library": "^11.3.2",
     "multer": "^2.5.0",
-    "pdf-parse": "^2.4.5"
+    "pdf-parse": "^2.4.5",
+    "zod": "^4.6.7"
   }
 }

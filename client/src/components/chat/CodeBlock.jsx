@@ -9,19 +9,23 @@ function highlightCode(code, language = '') {
   const lang = (language || '').toLowerCase().trim();
   const lines = code.split('\n');
 
-  // Common keywords across JS, TS, Python, Bash, SQL, Go, Rust, C++
+  // Common keywords across JS, TS, Python, Bash, SQL, Go, Rust, C, C++, Java
   const KEYWORDS = new Set([
     'const', 'let', 'var', 'function', 'return', 'import', 'export', 'default', 'from',
-    'if', 'else', 'for', 'while', 'switch', 'case', 'break', 'continue', 'class', 'extends',
+    'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'break', 'continue', 'class', 'extends',
     'new', 'this', 'super', 'try', 'catch', 'finally', 'throw', 'async', 'await', 'yield',
     'def', 'elif', 'pass', 'lambda', 'with', 'as', 'in', 'is', 'not', 'and', 'or',
+    'int', 'void', 'char', 'float', 'double', 'long', 'short', 'unsigned', 'signed',
+    'struct', 'typedef', 'enum', 'sizeof', 'static', 'extern', 'malloc', 'calloc', 'free', 'NULL',
     'select', 'insert', 'update', 'delete', 'where', 'join', 'group', 'by', 'order',
     'true', 'false', 'null', 'undefined', 'None', 'True', 'False'
   ]);
 
+  const hashIsComment = !new Set(['c', 'cpp', 'c++', 'h', 'hpp', 'cs', 'csharp', 'rust', 'rs']).has(lang);
+
   return lines.map((line, lineIdx) => {
-    // Check for comment line
-    if (line.trim().startsWith('//') || line.trim().startsWith('#')) {
+    // Check for whole-line comment
+    if (line.trim().startsWith('//') || (hashIsComment && line.trim().startsWith('#'))) {
       return (
         <div key={lineIdx} className="code-line">
           <span className="tok-comment">{line}</span>
@@ -31,7 +35,9 @@ function highlightCode(code, language = '') {
 
     // Tokenize line using regex matcher
     const tokens = [];
-    const tokenRegex = /(\/\/.*$|#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][A-Za-z0-9_$]*(?=\s*\()|\b[A-Za-z_$][A-Za-z0-9_$]*\b|[{}()[\].,;:+\-*/%=<>!&|^~?])/g;
+    const tokenRegex = hashIsComment
+      ? /(\/\/.*$|#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][A-Za-z0-9_$]*(?=\s*\()|\b[A-Za-z_$][A-Za-z0-9_$]*\b|[{}()[\].,;:+\-*/%=<>!&|^~?])/g
+      : /(\/\/.*$|\/\*.*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|<[A-Za-z0-9_./]+>|#[A-Za-z_]+\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][A-Za-z0-9_$]*(?=\s*\()|\b[A-Za-z_$][A-Za-z0-9_$]*\b|[{}()[\].,;:+\-*/%=<>!&|^~?])/g;
 
     let lastIndex = 0;
     let match;
@@ -47,9 +53,11 @@ function highlightCode(code, language = '') {
       const text = match[0];
       let type = 'plain';
 
-      if (text.startsWith('//') || text.startsWith('#')) {
+      if (text.startsWith('//') || text.startsWith('/*') || (hashIsComment && text.startsWith('#'))) {
         type = 'comment';
-      } else if (text.startsWith('"') || text.startsWith("'") || text.startsWith('`')) {
+      } else if (!hashIsComment && text.startsWith('#')) {
+        type = 'keyword';
+      } else if (text.startsWith('"') || text.startsWith("'") || text.startsWith('`') || (!hashIsComment && text.startsWith('<') && text.endsWith('>'))) {
         type = 'string';
       } else if (/^\d/.test(text)) {
         type = 'number';

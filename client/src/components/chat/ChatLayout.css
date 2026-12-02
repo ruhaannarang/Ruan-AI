@@ -617,6 +617,63 @@
   transform: translate(-50%, 0);
 }
 
+/* ---------- non-blocking STT/TTS fallback banner ---------- */
+.voice-fallback-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 780px;
+  width: calc(100% - 32px);
+  margin: 0 auto 10px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.11);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: #FDE68A;
+  font-size: 13px;
+  line-height: 1.45;
+  backdrop-filter: blur(10px);
+  z-index: 15;
+}
+
+.voice-fallback-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.voice-fallback-icon {
+  flex: none;
+  color: #FBBF24;
+  display: inline-flex;
+  align-items: center;
+}
+
+.voice-fallback-text {
+  color: #FEF3C7;
+}
+
+.voice-fallback-dismiss {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: #FCD34D;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background .2s, color .2s;
+}
+
+.voice-fallback-dismiss:hover {
+  background: rgba(245, 158, 11, 0.18);
+  color: #FFFFFF;
+}
+
 .scrim {
   display: none;
 }

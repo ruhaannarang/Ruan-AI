@@ -4,72 +4,61 @@
 
 # Ruan AI — Client (`client/`)
 
-This directory houses the frontend multimodal user interface for **Ruan AI**.
+React + Vite frontend for **Ruan AI**, styled exclusively with **Vanilla CSS** (no Tailwind CSS or third-party UI component libraries).
 
 ---
 
-## Intended Responsibilities
+## Responsibilities & Features
 
-The client is strictly responsible for presentation, user interaction, audio I/O, and real-time state management:
-* **Unified Chat Interface:** Rendering natural language conversation threads where spoken and typed messages share the exact same message history and session context.
-* **Stream Rendering:** Consuming Server-Sent Events (SSE) from `/api/chat/stream` and rendering markdown/text in real time.
-* **Audio Input (Push-to-Talk):** Capturing microphone audio strictly on user push-to-talk activation via standard browser Web Audio API / `MediaRecorder`. No ambient listening; raw audio is transient and never stored permanently.
-* **Audio Playback & Instant Interruption:** Enqueuing and playing synthesized neural voice response chunks. Clicking the Stop button, activating Push-to-Talk, or submitting new input immediately silences playback, flushes the audio queue, and calls `/api/chat/abort`.
-* **Interaction Mode Switching:** Providing a seamless toggle between **Voice Mode** (spoken audio responses + text) and **Text-Only Mode** (silent text streaming).
-* **Decoupled Diagnostics:** Rendering status indicators for LM Studio, STT, and TTS based on `/api/health` without failing if a single dependency is offline.
-* **Google Authentication & User Profile:** Seamless Google Identity Services integration with subtle sign-in trigger, fallback avatar handling, glassmorphic account popover, session restoration via `/api/auth/me`, and zero layout shift.
-* **Conversation Management (Phase 2):** Displaying active and previous conversation sessions retrieved from the backend.
-* **User Confirmation Prompts (Phase 4):** Presenting approval modals and permission prompts when agent tools request permission to perform system or file operations.
-
----
-
-## Architectural Boundaries
-
-* **No Direct AI API Calls:** The frontend must never talk directly to LM Studio, external AI APIs, or local model binaries. All interactions pass through the Express backend (`server/`).
-* **No Direct Database or File Access:** The frontend never connects to SQLite or executes Node.js filesystem APIs directly.
-* **Vanilla CSS Only:** Do not install Tailwind CSS or bulky UI component libraries. All styling is written using scoped, modular Vanilla CSS with CSS custom properties.
+* **Unified Chat & Streaming UI:** Streams tokens from `/api/chat/stream`, renders safe Markdown (`MarkdownRenderer.jsx`) with syntax-highlighted code blocks (`CodeBlock.jsx`) + copy controls, provides a persisted **Search web** composer toggle (`#webSearch`) that combines live web search with LLM synthesis and displays clickable URL-sanitized `Sources` chips in `MessageBubble.jsx`, supports image/document attachments, model/provider switching (`LM Studio` / `NVIDIA NIM`), and image generation controls.
+* **ReAct Steps & Tiered Action Approval Cards:**
+  * `TaskExecutionSteps.jsx` renders live `ReAct` reasoning steps (`◈`), tool runs, nested MCP `notifications/progress` sub-steps (scripts, API requests, observations), and timing metadata.
+  * `ActionApprovalCard.jsx` renders interactive **Allow once**, **Allow for session** (Tier 2 only), and **Cancel** confirmation cards with countdown timers and post-execution confirmation/continuation updates.
+* **Connected Services Modal (`IntegrationsModal.jsx`):**
+  * Manage encrypted connections for **Google Workspace** (Gmail, Calendar & Tasks via Google Identity Services popup OAuth — plus incremental **Grant Gmail Access** reconnect), **Notion Notes**, **GitHub**, and **LeetCode**.
+  * Displays registered MCP tool count and resolved Windows Known Folders.
+* **Push-to-Talk Voice I/O & Non-Blocking Fallbacks (`useVoice.js`, `ChatLayout.jsx`):**
+  * Records Push-to-Talk audio (`MediaRecorder`), streams/queues Kokoro TTS audio chunks, supports instant interruption, and surfaces a clear dismissible fallback banner whenever STT or TTS is unavailable so text chat never gets blocked.
+* **Auth Gate & Diagnostics:** `AuthGate.jsx` handles Google Sign-In and session restoration; `DiagnosticsModal.jsx` surfaces decoupled health telemetry across LLM runtimes, voice engines, image gen, and the MCP server.
 
 ---
 
-## Technology Stack
+## Strict Boundaries
 
-* **Build Tool & Framework:** React (Vite)
-* **Language:** JavaScript (ES Modules)
-* **Audio APIs:** Web Audio API, `MediaRecorder`, HTML5 `Audio` element
-* **Styling:** Vanilla CSS (CSS variables, flexbox, CSS grid, glassmorphism design tokens)
-* **Icons / Assets:** Lightweight SVG icons
+* **Express-Only Backend Communication:** Never communicates directly with LM Studio, NVIDIA NIM, SQLite, MCP stdio processes, or Python voice binaries; all requests go through `/api/*` via `services/api.js`, `services/authApi.js`, and `services/voiceApi.js`.
+* **Vanilla CSS Only:** Scoped stylesheets and CSS custom properties only (`src/styles/` + component `.css` files).
 
 ---
 
-## Planned Directory Structure
+## Current Directory Structure
 
 ```text
 client/
-├── public/                 # Static assets (favicons, icons)
 ├── src/
-│   ├── assets/             # SVGs, icons, audio cues
-│   ├── components/         # Reusable UI components (ChatBox, MessageItem, AudioControls, ModeToggle, Modal)
-│   ├── pages/              # Main view screens (ChatView, SettingsView, MemoryView)
-│   ├── hooks/              # Custom React hooks (useChatStream, useAudioRecorder, useAudioPlayer, useTheme)
-│   ├── services/           # API client services communicating with server/ (chatService, voiceService)
-│   ├── styles/             # Global CSS variables, themes, reset, and layout styles
-│   ├── App.jsx             # Top-level application shell and routing
-│   └── main.jsx            # React root mount point
-├── index.html              # HTML entrypoint
-├── package.json            # Client package dependencies and scripts
-└── vite.config.js          # Vite build configuration and proxy setup
+│   ├── components/
+│   │   ├── auth/              # AuthGate, AuthGate.css
+│   │   ├── chat/              # ChatLayout, Sidebar, MessageList, MessageBubble, MessageComposer,
+│   │   │                      # MarkdownRenderer, CodeBlock, TaskExecutionSteps, ActionApprovalCard
+│   │   ├── integrations/      # IntegrationsModal, IntegrationsModal.css
+│   │   └── *.jsx / *.css      # Hero, Navbar, Architecture, Capabilities, DiagnosticsModal, LogoMark, etc.
+│   ├── context/               # AuthContext.jsx (Google Identity Services & session state)
+│   ├── hooks/                 # useChat.js, useVoice.js
+│   ├── pages/                 # LandingPage.jsx, ChatPage.jsx
+│   ├── services/              # api.js, authApi.js, voiceApi.js, sound.js
+│   ├── styles/                # Global Vanilla CSS design system
+│   ├── App.jsx
+│   └── main.jsx
+├── test_audit.js              # URL security, routing, localStorage recovery & SSE parser tests (31 checks)
+├── vite.config.js             # Proxies /api -> http://127.0.0.1:5000
+└── package.json
 ```
 
 ---
 
-## Current Status
- 
-* **Status:** Phase 1.6 Implemented (`v0.1.0-alpha.5`).
-* **Active Components:**
-  * Public Landing Page (`/`) with cinematic loading screen, sound effects, 3D orb centerpiece, architecture diagrams, and diagnostics modal.
-  * Dedicated Conversation Application (`/app`) with collapsible sidebar, multi-turn chat, safe markdown rendering, syntax-highlighted code blocks with copy, dynamic model status indicator (configured for Gemma 4 E2B IT QAT), and robust `localStorage` persistence.
-  * Push-to-Talk voice interface (`useVoice.js`, `MessageComposer.jsx`) with microphone button, live recording waveform animation, transcribing spinner, and error banner notifications.
-  * Speech synthesis playback (`voiceApi.js`, `MessageBubble.jsx`) with inline Speak/Stop buttons on assistant messages.
-  * Auto-speaking **Voice Mode** toggle pill in header bar with session persistence.
-  * Instant audio interruption: silences audio and clears queues when user clicks Stop, begins a new recording, or switches conversations.
-* **Next Milestone:** Phase 2: Persistent Memory & Context Window Management with SQLite.
+## Scripts & Verification
+
+```powershell
+npm --prefix client run dev      # Start Vite dev server on http://localhost:5173
+npm --prefix client run build    # Production build verification
+node client/test_audit.js        # Run client security & SSE parser audit suite
+```

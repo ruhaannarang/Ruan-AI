@@ -91,6 +91,59 @@ async function runAuthTests() {
     assert.strictEqual(meBearerData.user.name, 'Test Explorer');
     console.log('  -> Passed: Bearer token in Authorization header successfully verified.');
 
+    // Verify GET /api/integrations returns GIS client config & scopes cleanly
+    const intListRes = await fetch(`${baseUrl}/api/integrations`, {
+      headers: { 'Authorization': `Bearer ${sessionToken}` }
+    });
+    assert.strictEqual(intListRes.status, 200);
+    const intListData = await intListRes.json();
+    assert.ok(Array.isArray(intListData.googleWorkspaceScopes));
+    assert.ok(intListData.googleWorkspaceScopes.some(s => s.includes('gmail')));
+
+    // Verify POST /api/integrations/google/exchange validates auth and authorization code
+    const unauthExchange = await fetch(`${baseUrl}/api/integrations/google/exchange`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'abc' })
+    });
+    assert.strictEqual(unauthExchange.status, 401);
+
+    const missingCodeExchange = await fetch(`${baseUrl}/api/integrations/google/exchange`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${sessionToken}` },
+      body: JSON.stringify({})
+    });
+    assert.strictEqual(missingCodeExchange.status, 400);
+    const missingCodeData = await missingCodeExchange.json();
+    assert.strictEqual(missingCodeData.error?.code, 'MISSING_AUTH_CODE');
+
+    // Verify POST /api/integrations/google/exchange surfaces clear 400 Google OAuth error (not 500)
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('oauth2.googleapis.com/token')) {
+        return {
+          ok: false,
+          status: 400,
+          json: async () => ({ error: 'invalid_grant', error_description: 'Code was already redeemed.' })
+        };
+      }
+      return origFetch(url, init);
+    };
+    try {
+      const badCodeRes = await origFetch(`${baseUrl}/api/integrations/google/exchange`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${sessionToken}` },
+        body: JSON.stringify({ code: 'redeemed_code_123' })
+      });
+      assert.strictEqual(badCodeRes.status, 400);
+      const badCodeData = await badCodeRes.json();
+      assert.strictEqual(badCodeData.error?.code, 'GOOGLE_INVALID_GRANT');
+      assert.ok(/Code was already redeemed/i.test(badCodeData.error?.message || ''));
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+    console.log('  -> Passed: Integration OAuth exchange route enforces auth & code validation.');
+
     // Test 5: Verify requireAuth clears stale/invalid cookie
     console.log('[Test 5] Testing invalid session cookie cleanup...');
     const invalidRes = await fetch(`${baseUrl}/api/auth/me`, {

@@ -235,8 +235,9 @@ To prevent the assistant from talking over the user or continuing unwanted speec
   * In **Voice Mode**, responses are rendered as text and spoken aloud via TTS.
   * In **Text-Only Mode**, TTS synthesis is bypassed, delivering high-speed silent text.
 
-### Flow D: Tool Execution with Human Confirmation (Phase 4)
-1. LangGraph node detects the need to execute a privileged tool (e.g., `open_app`).
-2. Backend pauses execution and sends an `approval_request` event over the stream.
-3. Client displays a modal prompting the user for approval.
-4. Upon approval, the backend executes the tool and returns output to the model context.
+### Flow D: MCP Task Execution & Human Confirmation (Phases 3 & 4)
+1. User sends a text or voice command to `POST /api/chat/stream` with `clientContext` (`timezone`, `localIso`).
+2. `taskOrchestrator.js` queries the local MCP Server (`mcp-server/src/index.js`) via `mcpClientManager.js` (`StdioClientTransport`).
+3. Tier 0/1 read-only discovery steps (e.g., `search_files`, `gmail_list_messages`, `calendar_list_events`, `tasks_list_tasks`, `leetcode_get_profile`) execute automatically while emitting granular `event: tool_step` progress messages (planner intent, security validation, Windows PowerShell/Known Folder scripts, and API HTTP calls via MCP `notifications/progress`).
+4. For Tier 2/3 state-changing tools (`copy_file`, `launch_app`, `set_wifi`, `set_bluetooth`, `gmail_create_draft`, `gmail_send_message`, `calendar_create_event`, `tasks_create_task`, `notion_create_page`), `permissionGate.js` stores a single-use, TTL-bound record in SQLite (`action_requests`) and emits `event: approval_request`.
+5. The React UI renders an inline `ActionApprovalCard`. Clicking **Allow once**, **Allow for session**, or **Deny** calls `POST /api/actions/:actionId/decide` (supporting `stream: true` SSE live `tool_step` events and backwards-compatible JSON), which re-validates security rules, executes via MCP while streaming real-time progress sub-steps, writes `action_audit_log`, and optionally returns TTS confirmation audio — falling back non-destructively to text with an `audio_error` / `ttsNotice` notification whenever TTS is unavailable.

@@ -133,11 +133,17 @@ async function parseSseStream({
   streamChunks,
   signal,
   onStatus,
+  onWebSources,
   onToken,
   onDone,
   onError
 }) {
   let hasTerminated = false;
+
+  const safeOnWebSources = (data) => {
+    if (hasTerminated || signal?.aborted) return;
+    if (onWebSources) onWebSources(data);
+  };
 
   const safeOnToken = (token, data) => {
     if (hasTerminated || signal?.aborted) return;
@@ -192,6 +198,8 @@ async function parseSseStream({
       const json = JSON.parse(rawData);
       if (event === 'status' || json.status !== undefined) {
         safeOnStatus(json.status, json.message || 'Thinking...', json);
+      } else if (event === 'web_sources') {
+        safeOnWebSources(json);
       } else if (event === 'token' || json.token !== undefined) {
         safeOnToken(json.token, json);
       } else if (event === 'done' || json.finish_reason !== undefined) {
@@ -594,6 +602,22 @@ await asyncTest('Guarantees onDone or onError is called at most once even with e
   });
 
   assert.strictEqual(doneCalls, 1);
+});
+
+await asyncTest('Dispatches web_sources SSE events for clickable citation pills', async () => {
+  let receivedSources = null;
+  const chunk =
+    'event: web_sources\ndata: {"query":"vite 6","sources":[{"title":"Vite 6","url":"https://vite.dev/blog/announcing-vite6","domain":"vite.dev"}]}\n\nevent: token\ndata: {"token":"Synthesized"}\n\n';
+
+  await parseSseStream({
+    streamChunks: [chunk],
+    onWebSources: (payload) => { receivedSources = payload; }
+  });
+
+  assert.ok(receivedSources, 'Expected onWebSources payload');
+  assert.strictEqual(receivedSources.query, 'vite 6');
+  assert.strictEqual(receivedSources.sources.length, 1);
+  assert.strictEqual(receivedSources.sources[0].domain, 'vite.dev');
 });
 
 // Summary

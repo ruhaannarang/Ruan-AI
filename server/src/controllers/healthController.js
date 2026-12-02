@@ -4,6 +4,7 @@ import { nvidiaNimService } from '../services/nvidiaNimService.js';
 import { voiceService } from '../services/voice/voiceService.js';
 import { llmCoordinator } from '../services/llmCoordinator.js';
 import { imageGenerationService } from '../services/imageGenerationService.js';
+import { mcpClientManager } from '../mcp/mcpClientManager.js';
 
 const startTime = Date.now();
 
@@ -15,11 +16,12 @@ const startTime = Date.now();
 export const getHealth = async (req, res, next) => {
   try {
     const uptimeSeconds = Math.floor((Date.now() - startTime) / 1000);
-    const [lmHealth, nimHealth, voiceHealth, imgHealth] = await Promise.all([
+    const [lmHealth, nimHealth, voiceHealth, imgHealth, mcpHealth] = await Promise.all([
       lmStudioService.checkHealth(),
       nvidiaNimService.checkHealth(),
       voiceService.checkHealth(),
-      imageGenerationService.checkHealth()
+      imageGenerationService.checkHealth(),
+      mcpClientManager.checkHealth()
     ]);
 
     const activeProvider = llmCoordinator.resolveProvider();
@@ -53,7 +55,8 @@ export const getHealth = async (req, res, next) => {
         },
         stt: voiceHealth.stt,
         tts: voiceHealth.tts,
-        imageGen: imgHealth
+        imageGen: imgHealth,
+        mcp: mcpHealth
       }
     };
 

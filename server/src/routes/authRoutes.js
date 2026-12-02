@@ -5,6 +5,7 @@ import {
   getCurrentUser,
   logout
 } from '../controllers/authController.js';
+import { handleGoogleCallback } from '../controllers/integrationController.js';
 import { requireAuth, optionalAuth } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
@@ -14,6 +15,7 @@ router.get('/config', getAuthConfig);
 
 // Google Sign-In verification endpoint
 router.post('/google', handleGoogleAuth);
+router.get('/google/callback', handleGoogleCallback);
 
 // Authenticated session profile endpoint
 router.get('/me', requireAuth, getCurrentUser);

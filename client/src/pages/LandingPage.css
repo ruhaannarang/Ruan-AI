@@ -21,6 +21,10 @@
   color-scheme: dark;
 }
 
+html.booting {
+  overflow: hidden;
+}
+
 .ruan-landing-page {
   background: var(--bg);
   color: var(--text);
@@ -176,6 +180,17 @@
 .ruan-landing-page .chip.prin {
   color: var(--cyan);
   border-color: rgba(103, 232, 249, .35);
+}
+
+.ruan-landing-page .chip.live {
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, .5);
+  background: rgba(16, 185, 129, .12);
+}
+
+.ruan-landing-page .chip.live i {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, .85);
 }
 
 .ruan-landing-page .btn {
@@ -2409,21 +2424,78 @@
 }
 
 .ruan-landing-page .boot-bar {
-  width: min(280px, 60vw);
-  height: 2px;
-  background: var(--line);
-  border-radius: 2px;
-  overflow: hidden;
+  width: min(760px, 88vw);
   opacity: 0;
   transition: opacity .8s;
+  margin-top: 6px;
 }
 
-.ruan-landing-page .boot-bar i {
-  display: block;
-  height: 100%;
+.ruan-landing-page .bl-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 14px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: .24em;
+  color: var(--muted);
+}
+
+.ruan-landing-page .bl-meta b {
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: .08em;
+  color: #fff;
+  text-shadow: 0 0 14px var(--violet);
+  font-variant-numeric: tabular-nums;
+}
+
+.ruan-landing-page .bl-track {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(244, 244, 245, .07);
+  box-shadow: inset 0 0 0 1px rgba(244, 244, 245, .12), 0 0 40px -10px rgba(139, 92, 246, .6);
+}
+
+.ruan-landing-page .bl-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
   width: 0;
-  background: linear-gradient(90deg, var(--violet), var(--cyan));
-  box-shadow: 0 0 12px var(--violet);
+  border-radius: 2px;
+  background: linear-gradient(90deg, #6D3FE0 0%, #A78BFA 55%, #C4F4FB 100%);
+  box-shadow: 0 0 12px 1px rgba(139, 92, 246, .95), 0 0 36px 4px rgba(139, 92, 246, .5);
+}
+
+.ruan-landing-page .bl-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(105deg, rgba(255, 255, 255, 0) 0 10px, rgba(255, 255, 255, .3) 10px 16px);
+  background-size: 32px 100%;
+  animation: blstripe .9s linear infinite;
+  mix-blend-mode: overlay;
+}
+
+.ruan-landing-page .bl-head {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px 3px #fff, 0 0 24px 8px rgba(103, 232, 249, .8), 0 0 44px 14px rgba(139, 92, 246, .6);
+}
+
+@keyframes blstripe {
+  to {
+    background-position: 32px 0;
+  }
 }
 
 .ruan-landing-page .boot .show {

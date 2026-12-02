@@ -299,8 +299,13 @@ export function useVoice({ onSendMessage, onTranscriptionComplete, activeConvers
           setVoiceStatus('idle');
         }
       } catch (err) {
-        setVoiceError(err.message || 'Transcription error occurred.');
-        setVoiceStatus('error');
+        console.warn('[useVoice] Transcription failed:', err);
+        const msg = err?.message || '';
+        const friendly = /unavailable|offline|503|502|504|failed|timeout|network/i.test(msg)
+          ? 'Speech-to-text is not available right now — type your message below to get a response in text.'
+          : `${msg || 'Speech-to-text failed'} — you can still type your message below for a text response.`;
+        setVoiceError(friendly);
+        setVoiceStatus('idle');
       }
     };
 
@@ -339,6 +344,7 @@ export function useVoice({ onSendMessage, onTranscriptionComplete, activeConvers
     }
 
     stopPlayback();
+    setVoiceError(null);
     setActivePlayingId(messageId);
     setVoiceStatus('speaking');
 
@@ -353,7 +359,10 @@ export function useVoice({ onSendMessage, onTranscriptionComplete, activeConvers
       // Abort if conversation switched while fetching audio
       if (targetConvId !== conversationIdRef.current || !success || !audioUrl) {
         if (error && targetConvId === conversationIdRef.current) {
-          setVoiceError(`TTS: ${error}`);
+          const friendly = /unavailable|offline|503|502|504|failed|timeout|network/i.test(error)
+            ? 'Text-to-speech is not available right now — sharing the response in text.'
+            : `Text-to-speech unavailable (${error}) — sharing the response in text.`;
+          setVoiceError(friendly);
         }
         stopPlayback();
         return;
@@ -373,7 +382,7 @@ export function useVoice({ onSendMessage, onTranscriptionComplete, activeConvers
 
       audio.onerror = () => {
         URL.revokeObjectURL(audioUrl);
-        setVoiceError('Audio playback failed.');
+        setVoiceError('Audio playback failed — sharing the response in text.');
         stopPlayback();
       };
 
@@ -381,7 +390,11 @@ export function useVoice({ onSendMessage, onTranscriptionComplete, activeConvers
     } catch (err) {
       if (err.name !== 'AbortError') {
         console.warn('[Voice] Playback error:', err);
-        setVoiceError(err.message || 'Speech playback failed.');
+        const msg = err?.message || '';
+        const friendly = /unavailable|offline|503|502|504|failed|timeout|network/i.test(msg)
+          ? 'Text-to-speech is not available right now — sharing the response in text.'
+          : `${msg || 'Speech playback failed'} — sharing the response in text.`;
+        setVoiceError(friendly);
       }
       stopPlayback();
     }

@@ -57,5 +57,27 @@ export const config = {
     cloudModel: process.env.IMAGE_GEN_CLOUD_MODEL || 'flux',
     localUrl: process.env.IMAGE_GEN_LOCAL_URL || 'http://127.0.0.1:7860',
     timeoutMs: parseInt(process.env.IMAGE_GEN_TIMEOUT_MS || '60000', 10)
+  },
+  mcp: {
+    enabled: process.env.MCP_ENABLED !== 'false',
+    serverEntry: path.resolve(__dirname, '../../../mcp-server/src/index.js'),
+    allowedRoots: process.env.MCP_ALLOWED_ROOTS || process.env.TOOLS_ALLOWED_ROOTS || '',
+    approvalTtlMs: parseInt(process.env.MCP_APPROVAL_TTL_MS || '300000', 10),
+    executionTimeoutMs: parseInt(process.env.MCP_EXECUTION_TIMEOUT_MS || '25000', 10)
+  },
+  integrations: {
+    encryptionKey: process.env.INTEGRATION_ENCRYPTION_KEY || '',
+    googleWorkspaceCallbackUrl:
+      process.env.GOOGLE_WORKSPACE_CALLBACK_URL || 'http://localhost:5000/api/integrations/google/callback',
+    notionToken: process.env.NOTION_TOKEN || '',
+    githubToken: process.env.GITHUB_TOKEN || '',
+    githubUsername: process.env.GITHUB_USERNAME || '',
+    leetcodeUsername: process.env.LEETCODE_USERNAME || ''
+  },
+  webSearch: {
+    enabled: process.env.WEB_SEARCH_ENABLED !== 'false',
+    tavilyApiKey: process.env.TAVILY_API_KEY || '',
+    serperApiKey: process.env.SERPER_API_KEY || '',
+    timeoutMs: parseInt(process.env.WEB_SEARCH_TIMEOUT_MS || '12000', 10)
   }
 };

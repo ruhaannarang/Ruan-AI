@@ -21,14 +21,53 @@ function getGreeting() {
 export default function ChatLayout({
   chatState,
   voiceState,
+  voiceNotice,
+  onDismissVoiceNotice,
   navigateTo,
   onOpenDiagnostics,
-  onOpenBenchmark
+  onOpenBenchmark,
+  onOpenIntegrations
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
   const toastTimeoutRef = useRef(null);
+
+  const activeVoiceNotice = voiceNotice || (voiceState?.voiceError
+    ? {
+        type: /text-to-speech|^tts:|playback/i.test(voiceState.voiceError) ? 'tts' : 'stt',
+        message: voiceState.voiceError
+      }
+    : null);
+
+  const renderVoiceFallbackBanner = () => {
+    if (!activeVoiceNotice?.message) return null;
+    return (
+      <div className="voice-fallback-banner" role="status" aria-live="polite">
+        <div className="voice-fallback-content">
+          <span className="voice-fallback-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </span>
+          <span className="voice-fallback-text">{activeVoiceNotice.message}</span>
+        </div>
+        <button
+          type="button"
+          className="voice-fallback-dismiss"
+          aria-label="Dismiss voice notice"
+          onClick={() => onDismissVoiceNotice?.()}
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+    );
+  };
 
   const {
     conversations,
@@ -40,10 +79,13 @@ export default function ChatLayout({
     deleteConversation,
     sendMessage,
     stopGeneration,
+    handleActionDecision,
     selectedProvider,
     setSelectedProvider,
     imageProvider,
-    setImageProvider
+    setImageProvider,
+    webSearchEnabled,
+    toggleWebSearch
   } = chatState;
 
   const messages = activeConversation?.messages || [];
@@ -123,6 +165,7 @@ export default function ChatLayout({
         navigateTo={navigateTo}
         onOpenDiagnostics={onOpenDiagnostics}
         onOpenBenchmark={onOpenBenchmark}
+        onOpenIntegrations={onOpenIntegrations}
         onToast={showToast}
       />
 
@@ -184,6 +227,27 @@ export default function ChatLayout({
 
           <div className="sp" />
 
+          {/* Connections / MCP Integrations Button */}
+          {onOpenIntegrations && (
+            <button
+              className="voice"
+              id="connectionsBtn"
+              type="button"
+              title="Manage Connected Services & MCP Tools"
+              aria-label="Open Connected Services"
+              onClick={onOpenIntegrations}
+              style={{ marginRight: 6 }}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" style={{ width: 15, height: 15 }}>
+                <path d="M12 22v-5" />
+                <path d="M9 8V2" />
+                <path d="M15 8V2" />
+                <path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />
+              </svg>
+              <span className="lbl">Connections</span>
+            </button>
+          )}
+
           {/* Voice Mode Toggle Button */}
           <button
             className="voice"
@@ -242,11 +306,14 @@ export default function ChatLayout({
 
                 {/* Hero Centered Composer */}
                 <div className="slot slot-hero" id="slotHero">
+                  {renderVoiceFallbackBanner()}
                   <MessageComposer
                     onSendMessage={sendMessage}
                     onStopGeneration={stopGeneration}
                     isGenerating={isGenerating}
                     voiceState={voiceState}
+                    webSearchEnabled={webSearchEnabled}
+                    onToggleWebSearch={toggleWebSearch}
                     onToast={showToast}
                   />
                 </div>
@@ -264,19 +331,24 @@ export default function ChatLayout({
               <div className="thread" id="thread">
                 <MessageList
                   messages={messages}
+                  conversationId={activeId}
                   voiceState={voiceState}
+                  onActionDecision={handleActionDecision}
                   onToast={showToast}
                 />
               </div>
 
               {/* Bottom Dock with Composer */}
               <div className="dock" id="dock">
+                {renderVoiceFallbackBanner()}
                 <div className="slot" id="slotDock">
                   <MessageComposer
                     onSendMessage={sendMessage}
                     onStopGeneration={stopGeneration}
                     isGenerating={isGenerating}
                     voiceState={voiceState}
+                    webSearchEnabled={webSearchEnabled}
+                    onToggleWebSearch={toggleWebSearch}
                     onToast={showToast}
                   />
                 </div>

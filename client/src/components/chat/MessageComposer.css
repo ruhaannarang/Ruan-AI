@@ -191,6 +191,12 @@
   border-color: rgba(139, 92, 246, .4);
 }
 
+.tg-web[aria-pressed="true"] {
+  color: #67e8f9;
+  background: rgba(6, 182, 212, .14);
+  border-color: rgba(34, 211, 238, .42);
+}
+
 .mic {
   position: relative;
 }

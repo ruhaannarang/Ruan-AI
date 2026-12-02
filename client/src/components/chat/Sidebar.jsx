@@ -57,6 +57,7 @@ export default function Sidebar({
   navigateTo,
   onOpenDiagnostics,
   onOpenBenchmark,
+  onOpenIntegrations,
   onToast
 }) {
   const [search, setSearch] = useState('');
@@ -200,6 +201,22 @@ export default function Sidebar({
       <div className="s-foot" ref={toolsMenuRef}>
         {/* Tools Popup Menu */}
         <div className={`menu ${toolsOpen ? 'open' : ''}`} id="toolsMenu" role="menu">
+          {onOpenIntegrations && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setToolsOpen(false);
+                onOpenIntegrations();
+              }}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />
+              </svg>
+              Connections &amp; MCP
+            </button>
+          )}
+
           {onOpenBenchmark && (
             <button
               type="button"

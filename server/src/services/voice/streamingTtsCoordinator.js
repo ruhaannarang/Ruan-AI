@@ -152,9 +152,10 @@ export class StreamingTTSCoordinator {
       const item = this.queue.shift();
 
       // If synthesis has repeatedly failed (e.g. voice service offline),
-      // stop attempting further chunks to prevent stalling
+      // stop attempting further chunks to prevent stalling text streaming
       if (this.synthesisFailures >= this.maxConsecutiveFailures) {
-        continue;
+        this.queue.length = 0;
+        break;
       }
 
       const t0 = Date.now();
@@ -194,20 +195,48 @@ export class StreamingTTSCoordinator {
           }
         });
       } catch (err) {
-        this.synthesisFailures++;
-        if (err.name === 'AbortError' || this.isAborted) {
+        if (this.isAborted || this.signal?.aborted || err.name === 'AbortError') {
           break;
+        }
+        if (err.code === 'EMPTY_TTS_TEXT') {
+          continue;
+        }
+
+        const isServiceUnavailable =
+          err.code === 'VOICE_SERVICE_OFFLINE' ||
+          err.code === 'TTS_ABORTED' ||
+          err.statusCode === 503 ||
+          err.statusCode === 502 ||
+          err.statusCode === 504 ||
+          err.cause?.code === 'ECONNREFUSED' ||
+          /fetch failed|ECONNREFUSED|timed out/i.test(err.message || '');
+
+        if (isServiceUnavailable) {
+          this.synthesisFailures = this.maxConsecutiveFailures;
+        } else {
+          this.synthesisFailures++;
+        }
+
+        const isFatal = this.synthesisFailures >= this.maxConsecutiveFailures;
+        if (isFatal) {
+          this.queue.length = 0;
         }
 
         console.warn(`[StreamingTTS] Synthesis failed for chunk ${item.index} (req: ${this.requestId}):`, err.message);
 
-        // Notify client of non-fatal audio chunk failure so UI stays responsive
+        // Notify client of non-fatal audio failure while keeping text response flowing
         this.sendSSE(this.res, 'audio_error', {
           requestId: this.requestId,
           chunkIndex: item.index,
           error: err.message,
-          fatal: this.synthesisFailures >= this.maxConsecutiveFailures
+          code: err.code || 'TTS_SYNTHESIS_FAILED',
+          fatal: isFatal,
+          userMessage: 'Text-to-speech is not available right now — sharing the response in text.'
         });
+
+        if (isFatal) {
+          break;
+        }
       }
     }
 

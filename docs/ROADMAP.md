@@ -167,9 +167,8 @@ Phase 6: Advanced Voice and Autonomous Capabilities
 | Phase | Title | Target Scope | Status |
 |---|---|---|---|
 | **Phase 0** | Repository & Architecture Specs | Initial documentation, directory layout, ADR setup | **Completed** |
-| **Phase 1** | Core Foundation + Basic Voice Assistant | Foundation initialized (React, Vite, Express, Health Check); LM Studio & Voice pending | **In Progress** |
-| **Phase 2** | Persistent Memory | SQLite DB, Conversation history, Memory tiers | Planned |
-| **Phase 3** | Agentic Intelligence and LangGraph | LangGraph.js, Tool calling, Human-in-the-loop | Planned |
-| **Phase 4** | Computer Interaction | Local file search, Doc reader, App launcher, Permission gates | Planned |
+| **Phase 1** | Core Foundation + Streaming Voice | React, Vite, Express, LM Studio/NIM, faster-whisper STT, Kokoro TTS | **Completed** |
+| **Phase 2** | Persistent Memory | Full SQLite conversation/memory retrieval & context window summarization | Planned |
+| **Phase 3 & 4** | MCP Server, Agentic Tasks & Computer Interaction | `mcp-server/`, `taskOrchestrator.js`, Tier 0–3 `permissionGate`, Windows files/apps/radios, Google Calendar/Tasks, Notion, GitHub, LeetCode | **In Progress (Core & MCP Implemented)** |
 | **Phase 5** | Desktop App & Background Voice | Electron shell, System tray, Global hotkey, Background voice | Planned |
 | **Phase 6** | Advanced Voice & Autonomy | Wake-word ("Hey Ruan"), Hands-free VAD, Personas, Complex workflows | Planned |

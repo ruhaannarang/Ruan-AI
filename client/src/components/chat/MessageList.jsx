@@ -1,7 +1,13 @@
 import React, { useRef, useEffect } from 'react';
 import MessageBubble from './MessageBubble';
 
-export default function MessageList({ messages, voiceState, onToast }) {
+export default function MessageList({
+  messages,
+  conversationId,
+  voiceState,
+  onActionDecision,
+  onToast
+}) {
   const bottomRef = useRef(null);
 
   // Auto scroll to bottom when new messages arrive or tokens stream
@@ -15,7 +21,9 @@ export default function MessageList({ messages, voiceState, onToast }) {
         <MessageBubble
           key={message.id}
           message={message}
+          conversationId={conversationId}
           voiceState={voiceState}
+          onActionDecision={onActionDecision}
           onToast={onToast}
         />
       ))}

@@ -4,6 +4,9 @@ import { llmCoordinator } from '../services/llmCoordinator.js';
 import { StreamingTTSCoordinator } from '../services/voice/streamingTtsCoordinator.js';
 import { DocumentParserService } from '../services/documentParserService.js';
 import { imageGenerationService } from '../services/imageGenerationService.js';
+import { taskOrchestrator, hasExplicitLocalOrPersonalToolIntent } from '../agents/taskOrchestrator.js';
+import { integrationService } from '../services/integrationService.js';
+import { webSearchService } from '../services/webSearchService.js';
 
 /**
  * Server-side registry of in-flight generation AbortControllers.
@@ -15,7 +18,8 @@ const activeGenerations = new Map();
 const ALLOWED_ROLES = new Set(['system', 'user', 'assistant']);
 const MAX_MESSAGE_LENGTH = 65536; // 64 KB per message safety limit
 
-export const DEFAULT_SYSTEM_INSTRUCTION = 'You are Ruan AI, a personal AI assistant. Keep all responses short, simple, and easy to understand, just like a natural, real-life conversation. Avoid long explanations, fluff, or walls of text. Never use emojis in your responses so speech stays clean and natural. When given a direct task, instruction, or command to do something, start with "Yes boss". For questions, greetings, or explanations, answer directly without saying "Yes boss".';
+export const DEFAULT_SYSTEM_INSTRUCTION =
+  'You are Ruan AI, a helpful personal AI assistant. Be clear, concise, and avoid unnecessary fluff. Never use emojis so speech stays natural. When asked to write code, a program, script, or technical example, ALWAYS provide complete, runnable code inside fenced Markdown code blocks (for example ```c or ```python) — never merely describe code structure or tell the user to implement it themselves. Only start with "Yes boss" when confirming a concrete computer/app/tool action; for coding requests, questions, greetings, and explanations, answer directly without saying "Yes boss".';
 
 /**
  * Detects whether a user prompt is asking to generate an image from scratch.
@@ -179,6 +183,10 @@ function validateChatPayload(body) {
     return { valid: false, error: "'voice' must be a boolean (true or false)" };
   }
 
+  if (body.webSearch !== undefined && typeof body.webSearch !== 'boolean') {
+    return { valid: false, error: "'webSearch' must be a boolean (true or false)" };
+  }
+
   if (body.voiceOptions !== undefined && (typeof body.voiceOptions !== 'object' || body.voiceOptions === null)) {
     return { valid: false, error: "'voiceOptions' must be an object" };
   }
@@ -189,6 +197,14 @@ function validateChatPayload(body) {
 
   if (body.model !== undefined && typeof body.model !== 'string') {
     return { valid: false, error: "'model' must be a string" };
+  }
+
+  if (body.clientContext !== undefined && (typeof body.clientContext !== 'object' || body.clientContext === null)) {
+    return { valid: false, error: "'clientContext' must be an object" };
+  }
+
+  if (body.conversationId !== undefined && body.conversationId !== null && typeof body.conversationId !== 'string') {
+    return { valid: false, error: "'conversationId' must be a string" };
   }
 
   return { valid: true };
@@ -211,7 +227,7 @@ export async function streamChat(req, res, next) {
     });
   }
 
-  const { messages, temperature, max_tokens, voice, voiceOptions, provider, model } = req.body;
+  const { messages, temperature, max_tokens, voice, voiceOptions, provider, model, webSearch = false } = req.body;
   const requestId = req.body.requestId && typeof req.body.requestId === 'string'
     ? req.body.requestId
     : crypto.randomUUID();
@@ -271,11 +287,20 @@ export async function streamChat(req, res, next) {
   try {
     // Ensure system prompt is present and standardized at the start of conversation
     const formattedMessages = [...messages];
+    let systemInstruction = DEFAULT_SYSTEM_INSTRUCTION;
+    try {
+      const connectedSummary = integrationService.formatConnectedSummary(req.user?.id || null);
+      if (connectedSummary) {
+        systemInstruction += `\n\nConnected Services Status (read-only account labels; do NOT fabricate external emails/stats without tool outputs):\n${connectedSummary}`;
+      }
+    } catch {
+      // Non-fatal if integration status is unavailable
+    }
     const systemIndex = formattedMessages.findIndex(m => m.role === 'system');
     if (systemIndex === -1) {
-      formattedMessages.unshift({ role: 'system', content: DEFAULT_SYSTEM_INSTRUCTION });
+      formattedMessages.unshift({ role: 'system', content: systemInstruction });
     } else {
-      formattedMessages[systemIndex] = { role: 'system', content: DEFAULT_SYSTEM_INSTRUCTION };
+      formattedMessages[systemIndex] = { role: 'system', content: systemInstruction };
     }
 
     // Process attachments if provided
@@ -504,32 +529,101 @@ export async function streamChat(req, res, next) {
       }
     }
 
+    // 3. MCP Task Orchestrator Check (Computer Tasks & Connected Integrations)
+    // When Web Search toggle is ON, skip orchestrator unless user explicitly asks for local/personal tools
+    if (incomingAttachments.length === 0 && (!webSearch || hasExplicitLocalOrPersonalToolIntent(promptText))) {
+      const taskResult = await taskOrchestrator.processTurn({
+        res,
+        sendSSE,
+        requestId,
+        userId: req.user?.id || null,
+        conversationId: req.body.conversationId || null,
+        messages: formattedMessages,
+        promptText,
+        provider: effectiveProvider,
+        model: effectiveModel,
+        clientContext: req.body.clientContext || {},
+        webSearch: Boolean(webSearch),
+        ttsCoordinator,
+        abortController,
+        onSseStarted: () => {
+          sseStarted = true;
+        }
+      });
+
+      if (taskResult?.handled) {
+        isCompletedNormally = true;
+        if (!res.writableEnded) {
+          res.end();
+        }
+        cleanup();
+        return;
+      }
+    }
+
+    const ensureChatSseStarted = (resolvedModel, resolvedProvider) => {
+      if (sseStarted) return;
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      if (typeof res.flushHeaders === 'function') {
+        res.flushHeaders();
+      }
+      sseStarted = true;
+
+      sendSSE(res, 'init', {
+        requestId,
+        model: resolvedModel,
+        provider: resolvedProvider,
+        timestamp: new Date().toISOString()
+      });
+    };
+
+    // 4. Optional Live Web Search + Combined LLM Synthesis (when Search Web toggle is enabled)
+    if (webSearch === true && incomingAttachments.length === 0 && promptText) {
+      const targetProvider = llmCoordinator.resolveProvider(effectiveProvider);
+      const targetModel =
+        effectiveModel || (targetProvider === 'nvidia_nim' ? config.nvidiaNim.model : config.lmStudio.model);
+      ensureChatSseStarted(targetModel, targetProvider);
+
+      const searchCtx = await webSearchService.searchAndBuildContext({
+        promptText,
+        messages: formattedMessages,
+        provider: effectiveProvider,
+        model: effectiveModel,
+        userId: req.user?.id || null,
+        emitStep: (stepPayload) => sendSSE(res, 'tool_step', { requestId, ...stepPayload }),
+        signal: abortController.signal
+      });
+
+      if (Array.isArray(searchCtx.sources) && searchCtx.sources.length > 0) {
+        sendSSE(res, 'web_sources', {
+          requestId,
+          query: searchCtx.query,
+          sources: searchCtx.sources
+        });
+      }
+
+      if (searchCtx.instructionBlock) {
+        formattedMessages[0] = {
+          role: 'system',
+          content: `${formattedMessages[0].content}\n\n${searchCtx.instructionBlock}`
+        };
+      }
+    }
+
     const { stream, model: activeModel, provider: activeProvider } = await llmCoordinator.streamChatCompletion({
       messages: formattedMessages,
       model: effectiveModel,
       temperature,
-      maxTokens: max_tokens,
+      maxTokens: max_tokens || 2048,
       provider: effectiveProvider,
       signal: abortController.signal
     });
 
-    // Upstream stream connected: Set up SSE headers
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('Connection', 'keep-alive');
-    res.setHeader('X-Accel-Buffering', 'no');
-    if (typeof res.flushHeaders === 'function') {
-      res.flushHeaders();
-    }
-    sseStarted = true;
-
-    // Send initial metadata event
-    sendSSE(res, 'init', {
-      requestId,
-      model: activeModel,
-      provider: activeProvider,
-      timestamp: new Date().toISOString()
-    });
+    // Upstream stream connected: Ensure SSE headers and init event have been dispatched
+    ensureChatSseStarted(activeModel, activeProvider);
 
     // Stream and parse incoming SSE chunks across network boundaries
     reader = stream.getReader();

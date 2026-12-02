@@ -92,6 +92,7 @@ export async function checkHealth(signal) {
 export async function streamChat({
   messages,
   attachments,
+  conversationId,
   temperature,
   maxTokens,
   requestId,
@@ -100,8 +101,12 @@ export async function streamChat({
   provider,
   model,
   imageProvider,
+  webSearch = false,
   signal,
   onStatus,
+  onToolStep,
+  onWebSources,
+  onApprovalRequest,
   onToken,
   onTextDone,
   onDone,
@@ -129,6 +134,21 @@ export async function streamChat({
   const safeOnStatus = (status, msg, data) => {
     if (hasTerminated || signal?.aborted) return;
     if (onStatus) onStatus(status, msg, data);
+  };
+
+  const safeOnToolStep = (step) => {
+    if (hasTerminated || signal?.aborted) return;
+    if (onToolStep) onToolStep(step);
+  };
+
+  const safeOnWebSources = (data) => {
+    if (hasTerminated || signal?.aborted) return;
+    if (onWebSources) onWebSources(data);
+  };
+
+  const safeOnApprovalRequest = (reqData) => {
+    if (hasTerminated || signal?.aborted) return;
+    if (onApprovalRequest) onApprovalRequest(reqData);
   };
 
   const safeOnDone = (data) => {
@@ -169,6 +189,7 @@ export async function streamChat({
       body: JSON.stringify({
         messages,
         attachments,
+        conversationId,
         temperature,
         max_tokens: maxTokens,
         requestId: genRequestId,
@@ -176,7 +197,12 @@ export async function streamChat({
         voiceOptions,
         provider,
         model,
-        imageProvider
+        imageProvider,
+        webSearch: Boolean(webSearch),
+        clientContext: {
+          timezone: typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC',
+          localIso: new Date().toISOString()
+        }
       }),
       signal
     });
@@ -245,6 +271,12 @@ export async function streamChat({
           safeOnAudioDone(json);
         } else if (event === 'audio_error') {
           safeOnAudioError(json);
+        } else if (event === 'tool_step') {
+          safeOnToolStep(json);
+        } else if (event === 'web_sources') {
+          safeOnWebSources(json);
+        } else if (event === 'approval_request') {
+          safeOnApprovalRequest(json);
         } else if (event === 'status' || json.status !== undefined) {
           safeOnStatus(json.status, json.message || 'Thinking...', json);
         } else if (event === 'token' || json.token !== undefined) {
@@ -423,6 +455,223 @@ export async function editImageDirect({ image, prompt, provider, model, strength
     throw new Error(errorData.error?.message || `Image editing failed (HTTP ${response.status})`);
   }
   return await response.json();
+}
+
+/**
+ * Approves or denies a pending MCP tool action.
+ */
+/**
+ * Submits an approval/denial decision for a pending action.
+ * When `onStep` is provided (or `stream: true`), streams granular real-time
+ * execution steps over SSE while remaining backwards-compatible with JSON responses.
+ */
+export async function decideAction({
+  actionId,
+  decision,
+  scope = 'once',
+  voice = false,
+  voiceOptions = {},
+  onStep,
+  onApprovalRequest,
+  onAudioError,
+  signal
+}) {
+  const wantsStream = typeof onStep === 'function';
+  const response = await fetch(`${BASE_URL}/actions/${encodeURIComponent(actionId)}/decide`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': wantsStream ? 'text/event-stream, application/json' : 'application/json'
+    },
+    credentials: 'include',
+    signal,
+    body: JSON.stringify({
+      decision,
+      scope,
+      voice,
+      voiceOptions,
+      stream: wantsStream
+    })
+  });
+
+  const contentType = response.headers.get('content-type') || '';
+  if (wantsStream && contentType.includes('text/event-stream')) {
+    if (!response.body) {
+      throw new Error('Action stream returned an empty response body');
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let finalPayload = null;
+    let streamError = null;
+
+    const processEventBlock = (block) => {
+      if (!block.trim()) return;
+      let eventType = 'message';
+      const dataLines = [];
+      for (const rawLine of block.split(/\r?\n/)) {
+        if (rawLine.startsWith('event:')) {
+          eventType = rawLine.slice(6).trim();
+        } else if (rawLine.startsWith('data:')) {
+          dataLines.push(rawLine.slice(5).trim());
+        }
+      }
+      if (dataLines.length === 0) return;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(dataLines.join('\n'));
+      } catch {
+        return;
+      }
+
+      if (eventType === 'tool_step') {
+        onStep?.(parsed);
+      } else if (eventType === 'approval_request') {
+        onApprovalRequest?.(parsed);
+      } else if (eventType === 'audio_error') {
+        onAudioError?.(parsed);
+      } else if (eventType === 'done') {
+        finalPayload = parsed;
+      } else if (eventType === 'error') {
+        streamError = new Error(parsed?.error || 'Action execution failed');
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split(/\r?\n\r?\n/);
+      buffer = parts.pop() || '';
+      for (const part of parts) {
+        processEventBlock(part);
+      }
+    }
+    if (buffer.trim()) {
+      processEventBlock(buffer);
+    }
+
+    if (streamError) {
+      throw streamError;
+    }
+    if (!finalPayload) {
+      throw new Error('Action execution stream ended without a completion result');
+    }
+    return finalPayload;
+  }
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `Failed to process action decision (HTTP ${response.status})`);
+  }
+  return data;
+}
+
+export async function getActionHistory(limit = 30) {
+  const response = await fetch(`${BASE_URL}/actions/history?limit=${encodeURIComponent(limit)}`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json' },
+    credentials: 'include'
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `Failed to load audit log (HTTP ${response.status})`);
+  }
+  return data;
+}
+
+export async function getActionCapabilities() {
+  const response = await fetch(`${BASE_URL}/actions/capabilities`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json' },
+    credentials: 'include'
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `Failed to load capabilities (HTTP ${response.status})`);
+  }
+  return data;
+}
+
+export async function getIntegrations() {
+  const response = await fetch(`${BASE_URL}/integrations`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json' },
+    credentials: 'include'
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `Failed to load integrations (HTTP ${response.status})`);
+  }
+  return data;
+}
+
+export async function getGoogleConnectUrl() {
+  const response = await fetch(`${BASE_URL}/integrations/google/connect`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json' },
+    credentials: 'include'
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `Failed to initialize Google connection (HTTP ${response.status})`);
+  }
+  return data;
+}
+
+export async function exchangeGoogleCode(code) {
+  const response = await fetch(`${BASE_URL}/integrations/google/exchange`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ code })
+  });
+  const rawText = await response.text().catch(() => '');
+  let data = {};
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      data = {};
+    }
+  }
+  if (!response.ok) {
+    const msg =
+      data?.error?.message ||
+      (response.status >= 500 && !rawText
+        ? `Backend proxy returned HTTP ${response.status} — ensure Ruan server is running on port 5000 and check its terminal logs.`
+        : rawText.slice(0, 200) || `Failed to exchange Google authorization code (HTTP ${response.status})`);
+    throw new Error(msg);
+  }
+  return data;
+}
+
+export async function connectIntegration(provider, payload) {
+  const response = await fetch(`${BASE_URL}/integrations/${encodeURIComponent(provider)}/connect`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload || {})
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `Failed to connect ${provider} (HTTP ${response.status})`);
+  }
+  return data;
+}
+
+export async function disconnectIntegration(provider) {
+  const response = await fetch(`${BASE_URL}/integrations/${encodeURIComponent(provider)}`, {
+    method: 'DELETE',
+    headers: { 'Accept': 'application/json' },
+    credentials: 'include'
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `Failed to disconnect ${provider} (HTTP ${response.status})`);
+  }
+  return data;
 }
 
 /**

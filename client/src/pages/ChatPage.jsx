@@ -3,10 +3,13 @@ import { useChat } from '../hooks/useChat';
 import { useVoice } from '../hooks/useVoice';
 import ChatLayout from '../components/chat/ChatLayout';
 import HinglishBenchmarkModal from '../components/chat/HinglishBenchmarkModal';
+import IntegrationsModal from '../components/integrations/IntegrationsModal';
 import './ChatPage.css';
 
 export default function ChatPage({ navigateTo, onOpenDiagnostics }) {
   const [isBenchmarkOpen, setIsBenchmarkOpen] = useState(false);
+  const [isIntegrationsOpen, setIsIntegrationsOpen] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState(null);
   const voiceStateRef = useRef(null);
 
   const chatState = useChat({
@@ -14,19 +17,37 @@ export default function ChatPage({ navigateTo, onOpenDiagnostics }) {
       return Boolean(voiceStateRef.current?.isVoiceMode);
     },
     onAudioChunk: (chunk) => {
+      setVoiceNotice((prev) => (prev?.type === 'tts' ? null : prev));
       voiceStateRef.current?.handleAudioChunk(chunk);
+    },
+    onDirectAudio: (audioBase64, mimeType) => {
+      setVoiceNotice((prev) => (prev?.type === 'tts' ? null : prev));
+      voiceStateRef.current?.handleAudioChunk({
+        requestId: `action_${Date.now()}`,
+        chunkIndex: 0,
+        audio: audioBase64,
+        mimeType: mimeType || 'audio/wav',
+        isLast: true
+      });
     },
     onAudioDone: (data) => {
       console.log('[ChatPage] Streaming audio session completed:', data);
     },
     onAudioError: (err) => {
       console.warn('[ChatPage] Streaming audio chunk error:', err);
+      const message =
+        err?.userMessage ||
+        'Text-to-speech is not available right now — sharing the response in text.';
+      setVoiceNotice({
+        type: 'tts',
+        message
+      });
     },
     onGenerationDone: (msg) => {
-      // Fallback: ONLY if voice mode was active and ZERO streaming audio chunks were received
-      // (e.g. if the streaming TTS coordinator failed or voice microservice was offline)
+      // Fallback: ONLY if voice mode was active, streaming TTS didn't already fail,
+      // and ZERO streaming audio chunks were received
       const vs = voiceStateRef.current;
-      if (vs?.isVoiceMode && msg.content && vs.hasStreamingAudio && !vs.hasStreamingAudio()) {
+      if (vs?.isVoiceMode && msg.content && !msg.ttsFailed && vs.hasStreamingAudio && !vs.hasStreamingAudio()) {
         console.log('[ChatPage] Zero streaming audio chunks received; falling back to full message synthesis');
         vs.speakMessage(msg.id, msg.content);
       }
@@ -87,15 +108,27 @@ export default function ChatPage({ navigateTo, onOpenDiagnostics }) {
       <ChatLayout
         chatState={chatState}
         voiceState={voiceState}
+        voiceNotice={voiceNotice}
+        onDismissVoiceNotice={() => {
+          setVoiceNotice(null);
+          voiceState.clearError?.();
+        }}
         navigateTo={navigateTo}
         onOpenDiagnostics={onOpenDiagnostics}
         onOpenBenchmark={() => setIsBenchmarkOpen(true)}
+        onOpenIntegrations={() => setIsIntegrationsOpen(true)}
       />
 
       {/* Phase 1.6.1 Hinglish & Voice Quality Benchmark Modal */}
       <HinglishBenchmarkModal
         isOpen={isBenchmarkOpen}
         onClose={() => setIsBenchmarkOpen(false)}
+      />
+
+      {/* MCP Integrations & Local Computer Scope Modal */}
+      <IntegrationsModal
+        isOpen={isIntegrationsOpen}
+        onClose={() => setIsIntegrationsOpen(false)}
       />
     </div>
   );

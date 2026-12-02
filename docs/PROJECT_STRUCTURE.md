@@ -27,17 +27,28 @@ RuanAI/
 ├── server/                       # Node.js + Express backend service
 │   ├── src/
 │   │   ├── config/               # App configuration, environment, constants
-│   │   ├── controllers/          # HTTP controllers (chatController, voiceController, healthController)
-│   │   ├── routes/               # Express route definitions (chat, voice, health)
-│   │   ├── services/             # Core services (lmStudioService, sttService, ttsService, conversationOrchestrator)
-│   │   ├── agents/               # LangGraph.js state graphs, nodes, and workflows (Phase 3)
-│   │   ├── tools/                # Modular system tools (file search, app launch) (Phase 4)
-│   │   ├── middleware/           # Validation, error handling, permission gates
+│   │   ├── controllers/          # HTTP controllers (chat, voice, health, auth, image, action, integration)
+│   │   ├── routes/               # Express route definitions (chat, voice, health, auth, image, actions, integrations)
+│   │   ├── services/             # Core services (lmStudioService, nvidiaNimService, llmCoordinator, integrationService, voice/*)
+│   │   ├── mcp/                  # MCP client manager & loopback token broker (`mcpClientManager.js`)
+│   │   ├── agents/               # Agentic task orchestrator (`taskOrchestrator.js`)
+│   │   ├── middleware/           # Auth, error handling, and tiered permission gate (`permissionGate.js`)
+│   │   ├── utils/                # Shared helpers (`cryptoUtil.js`)
 │   │   └── app.js                # Express app entry and listener
-│   ├── data/                     # SQLite database storage (gitignored)
+│   ├── data/                     # SQLite database storage (`ruan_auth.db`, gitignored)
 │   ├── package.json              # Backend dependencies and scripts
 │   ├── .env.example              # Template environment variables
 │   └── README.md                 # Server documentation and role
+│
+├── mcp-server/                   # Standalone stdio MCP server (`@modelcontextprotocol/sdk`)
+│   ├── src/
+│   │   ├── tools/local/          # Windows file ops, path guard, app launcher, system radio/settings
+│   │   ├── tools/integrations/   # Google Gmail, Calendar, Tasks, Notion, GitHub, LeetCode adapters
+│   │   ├── registerLocalTools.js
+│   │   ├── registerIntegrationTools.js
+│   │   ├── toolHelpers.js
+│   │   └── index.js              # StdioServerTransport entrypoint
+│   └── package.json
 │
 ├── desktop/                      # Electron desktop shell wrapper (Phase 5)
 │   ├── src/
